@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:description="@string/screen_description"
+    android:accessibilityFlags="flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="0"
+    android:packageNames="com.eg.android.AlipayGphone,com.tencent.mm,com.unionpay,com.jd.jrapp,com.jingdong.app.mall,com.xunmeng.pinduoduo,com.sankuai.meituan,com.dianping.v1,com.sankuai.meituan.takeoutnew,com.alibaba.wireless,com.taobao.idlefish,com.wudaokou.hippo"/>

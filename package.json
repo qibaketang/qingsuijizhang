@@ -1,0 +1,30 @@
+{
+  "name": "qingsui-ledger",
+  "version": "1.1.13",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build-ui.mjs",
+    "typecheck": "tsc -p ui/tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.cjs",
+    "test:ui": "node tools/smoke.mjs",
+    "test:layout": "node tools/layout.mjs && node tools/home-checks.mjs",
+    "test:charts": "node tools/chart-checks.mjs",
+    "test:files": "node tools/compat.mjs",
+    "test:review": "node tools/review-checks.mjs && node tools/screenshot-checks.mjs && node tools/legacy-checks.mjs",
+    "check": "npm run typecheck && npm run build && npm test && npm run test:ui && npm run test:layout && npm run test:charts && npm run test:files && npm run test:review"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "lucide-react": "0.468.0",
+    "lunar-typescript": "1.8.6",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.20",
+    "@types/react-dom": "18.3.6",
+    "esbuild": "0.25.10",
+    "playwright-core": "1.55.0",
+    "typescript": "5.8.3"
+  }
+}

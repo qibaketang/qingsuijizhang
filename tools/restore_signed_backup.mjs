@@ -1,0 +1,57 @@
+// Restore only the Qingsui36 fixture in a new, disposable browser profile.
+import assert from 'node:assert/strict'
+import {readFile,writeFile} from 'node:fs/promises'
+import {browser,view} from './browser.mjs'
+
+const run=JSON.parse(await readFile('test-results/signed-update-116.json','utf8'))
+const buffer=await readFile('test-results/synthetic-signed-116.qsbackup')
+assert.equal(buffer.subarray(0,8).toString(),'QINGSUI1')
+assert.equal(run.retained,1210)
+const b=await browser()
+try {
+  const {page,errors}=await view(b)
+  const label=t=>page.getByText(t,{exact:true}).filter({visible:true}).first()
+  const button=t=>page.locator('.dialog').getByRole('button',{name:t,exact:true})
+  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('qs.v1.local')).state)
+  await page.getByText('正在体验示例账本',{exact:false}).click()
+  await label('从第一笔收支开始').waitFor()
+  assert.equal((await state()).records.length,0)
+  await label('我的').click()
+  await label('数据备份').click()
+  const choosing=page.waitForEvent('filechooser')
+  await label('从备份文件恢复').click()
+  await (await choosing).setFiles({name:'QingsuiFixture.qsbackup',mimeType:'application/octet-stream',buffer})
+  await page.locator('.dialog input').fill('ReceiptTest116')
+  await button('确定').click()
+  await button('恢复并替换').click()
+  const restored=await state()
+  assert.equal(restored.records.length,run.retained)
+  await page.reload()
+  await page.locator('.dock').waitFor({state:'attached'})
+  const data=await state()
+  assert.deepEqual(data.records,restored.records)
+  assert.deepEqual(data.inbox,restored.inbox)
+  assert.equal(data.books.length,2)
+  const rows=data.records.slice(-4)
+  const amounts=rows.map(r=>r.cents)
+  assert.deepEqual(amounts,[158569,2658,1782,3270])
+  assert.deepEqual(rows.map(r=>r.date),['2026-11-10','2026-11-10','2026-11-18','2026-11-16'])
+  assert.deepEqual(rows.map(r=>r.type),['out','in','out','out'])
+  assert.equal(rows[0].discount,2416)
+  assert.equal(rows[2].merchant,'街角超市')
+  assert.equal(rows[3].merchant,'春天超市')
+  for (const row of rows) {
+    const source=data.inbox.find(i=>i.id===row.autoId)
+    assert.equal(source?.record,row.id)
+    assert.equal(source.status,'booked')
+    for (const k of ['book','type','cents','date','time','merchant','category','discount','note'])
+      assert.equal(source[k],row[k],k)
+  }
+  assert.equal(data.auto.enabled,false)
+  assert.equal(data.auto.access,false)
+  assert.equal(data.auto.watch,false)
+  assert.deepEqual(errors,[])
+  const result={sha256:run.sha256,records:data.records.length,books:data.books.length,amounts,linked:rows.length}
+  await writeFile('test-results/restore-116.json',JSON.stringify(result,null,2))
+  console.log('PASS signed Android fixture restored and reloaded in independent browser',result)
+} finally {await b.close()}

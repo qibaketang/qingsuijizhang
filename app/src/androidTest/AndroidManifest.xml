@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <application android:label="青穗 · 虚拟交易测试">
+        <activity android:name="cn.qingsui.ledger.FixtureActivity" android:label="虚拟交易" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
+        <activity android:name="cn.qingsui.ledger.MMWebViewUI" android:label="网页测试" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
+        <activity android:name="cn.qingsui.ledger.XRiverActivity" android:label="单笔详情测试" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
+    </application>
+</manifest>

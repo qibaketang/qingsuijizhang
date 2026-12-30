@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>青穗记账 · 安装与使用说明</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f6;color:#203b32;font:16px/1.72 system-ui,'Microsoft YaHei',sans-serif}
+main,footer{max-width:990px;margin:auto;padding:20px clamp(15px,4vw,48px)}
+header{background:#e0f1ea;border-radius:24px;padding:clamp(24px,5vw,50px);position:relative;overflow:hidden}
+header:after{content:"";position:absolute;right:-80px;top:-155px;border:38px solid #d2eae0;border-radius:100% 12%;width:250px;height:300px;transform:rotate(22deg);pointer-events:none}
+h1{font-size:clamp(33px,5vw,46px);line-height:1.18;letter-spacing:.04em;margin:20px 0 16px}
+h2{font-size:23px;line-height:1.4;margin:0 0 16px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:6px 0 10px}
+header>*,nav{position:relative;z-index:1}
+.eyebrow{color:#256b59;letter-spacing:.08em;font-weight:650;font-size:14px}
+header p{max-width:625px}
+a{color:#20715b;text-underline-offset:.25em;font-weight:550}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+nav a{background:white;color:#2d7964;text-decoration:none;border-radius:12px;padding:11px 17px}
+nav a:first-child{color:#fff;background:#347b66}
+section{background:#fff;margin:18px 0;padding:clamp(20px,4vw,34px);border-radius:20px}
+aside{border-radius:11px;padding:14px 18px;background:#eef7f3;color:#276751;margin-top:16px}
+.warning{background:#fbf4e7;color:#775521}
+ol{list-style:none;margin:0;padding:0;counter-reset:setup}
+li{padding-left:43px;position:relative;margin:20px 0}
+li:before{position:absolute;top:0;left:0;counter-increment:setup;content:counter(setup);color:#fff;background:#438b74;border-radius:50%;width:30px;height:30px;text-align:center;line-height:30px;font-weight:600}
+.images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:24px 0 4px}
+figure{margin:0}
+img{display:block;border-radius:15px;width:100%;height:auto;border:1px solid #ebefec}
+figcaption{font-size:14px;text-align:center;margin-top:7px;color:#59796d}
+details{padding:14px 0;border-bottom:1px solid #e3ede7}
+details:last-child{border-bottom:none;padding-bottom:0}
+summary{cursor:pointer;color:#286652;font-weight:600}
+details p{margin:10px 0 4px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:12px 0;vertical-align:top}
+th{width:95px;text-align:left;color:#2b6f5b}
+tr+tr{border-top:1px solid #edf1ef}
+code{font:14px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+footer{font-size:13px;padding-top:0;color:#637b70;overflow-wrap:anywhere}
+@media(max-width:600px){body{font-size:15px}.images{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding-bottom:10px}.images figure{flex:0 0 72%;scroll-snap-align:start}th{width:66px}nav a{width:100%;text-align:center}h2{font-size:21px}li{padding-left:39px}}
+@media print{body{background:#fff}section{padding:8px 0}header{padding:14px}nav{display:none}figure{break-inside:avoid}.images{padding:0 6%}details>*{display:block}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="eyebrow">安卓个人版　·　1.1.13</div>
+<h1>青穗记账</h1>
+<p>识别到明确的新付款后，可以直接记一笔。打开账单详情或选择截图时，先核对金额、商家和日期，再决定是否保存。</p>
+<nav><a href="./青穗记账-v1.1.13.apk" download>获取安卓安装包 · {{size}} MB</a><a href="./青穗记账-电脑体验版.html">打开电脑体验版</a></nav>
+</header>
+<section><h2>减少打扰</h2>
+<p>升级后「识别此账单」悬浮按钮默认隐藏。已开启的单次补识别和原有直接入账偏好不会改变。</p>
+<p>打开未记过的单笔详情，青穗会综合标题、交易状态、时间、金额和交易对方决定是否弹窗。看普通列表、浏览广告、输入密码或停留在待付款页时不需要操作。确认页出现后，核对无误再点「新增」。</p>
+<p>付款时，明确的新付款可以按原偏好直接入账并提示结果。想逐笔确认，可在「我的 → 自动记账 → 偏好设置」关闭「付款成功时直接入账」，保持「付款页辅助识别」里的详情确认开启。</p>
+</section>
+<section><h2>还款和优惠明细</h2><p>花呗还款成功后打开单笔详情，核对实际金额和还款日期。若页面没有日期，表单默认显示今天，请手动调整。账本有两个或更多账户时，可选择转出和转入账户。账户不足时，默认不计收支和预算。</p><p>打开单笔消费详情，等页面加载。含优惠的订单会核对实付、优惠和原价。出现候选金额时，请点选实际支付金额。如果提示交易状态不清晰，请先回到原始凭证核实付款结果，再决定是否入账。确认后才保存，点「取消」不会新增记录。页面没有弹窗时，可以下拉快捷设置点「识别当前账单」，或把付款截图分享给青穗。</p></section>
+<section>
+<h2>更新时保留原账本</h2>
+<aside>已安装 1.1.12 或更早版本的用户，请先在「我的 → 数据备份」导出完整备份，再直接打开新版 APK 选择更新。请勿先卸载或清除应用数据。覆盖更新后先打开一次青穗，检查原账本和服务连接。</aside>
+<p>将 <b>青穗记账-v1.1.13.apk</b> 复制到安卓手机，通过系统文件管理器打开，按系统提示安装。要求 Android 8.0 或以上，并使用更新后的 Android System WebView。此包由本项目独立签名，未上架应用商店。</p>
+<p>初次进入首页后，点「添加一条新记账」可以直接记录收支。要跟踪余额，先到「资产」点右下角 ＋ 建立账户、填入期初余额，再把账单关联到账户。</p>
+<aside>人民币记账，金额精确到分。无需注册和付费。高级版开关在本机免费启用主题和大字号。</aside>
+</section>
+<section>
+<h2>从截图记一笔</h2>
+<ol>
+<li><h3>选图或分享</h3>在首页点右下角「快捷记账 → 识别付款截图 → 选择付款截图」，也可以从图库把图片分享到青穗。若入口不可用，到「我的 → 自动记账」检查「截图识别」。手动选图无需开启自动记账总开关，也无需授权整个相册。</li>
+<li><h3>核对内容</h3>点「核对并填写账单」进入确认页。展开「查看识别原文」，对照金额、收支方向、商家、日期、备注和账本。可以直接改错字、换分类。遇到同图多笔，点选对应金额。没读到金额时会显示「请输入金额」，保留能读到的字段。</li>
+<li><h3>确认入账</h3>点「确认入账」后会打开账单详情，点「查看当天账单」可以定位到实际交易日期。历史账单可能在上个月。未填写有效金额不能保存，直接返回不会入账。</li>
+</ol>
+<div class="images">
+<figure><img src="{{avd-116-water-preview}}" alt="水费账单的识别文字和预览"><figcaption>先看识别结果</figcaption></figure>
+<figure><img src="{{avd-116-water-form}}" alt="带有29.80元和水费分类的确认页"><figcaption>金额和水费分类已带入</figcaption></figure>
+<figure><img src="{{avd-116-picked-saved}}" alt="从相册选择截图并完成入账"><figcaption>保存后核对交易日期</figcaption></figure>
+</div>
+<aside>试用随附的 <a href="./识别测试样例-36.50元.png">36.50 元模拟凭证</a> 时，建议手动选图，预览后返回即可。请勿放进已监听的文件夹。文字识别可能把相似汉字读错，请以原凭证为准。图像在本机处理，原图不会自动附到账单。</aside>
+<p>同一订单已入账时会提示并尽量打开原账单。仅有金额或时间相似时，先核对是否已记，确实是两笔不同交易再选「另记一笔」。选另一张图片后若识别失败，旧结果会清空。可以重新选图或手动填写。</p>
+</section>
+<section>
+<h2>首页卡片与大额账单</h2>
+<p>收入、结余和剩余预算固定在同一行。账单列表先显示实付，优惠与划线原价放在下一行。加载更多账单不会改变当月合计。</p>
+<p>如果位数太多，金额会自动调整字号。仍然放不下时，卡片会用万、亿或万亿作单位。看到「≈」表示这里是近似值，点右下角「金额明细」即可核对到分。下面是使用模拟账单的安装版截图。</p>
+<div class="images">
+<figure><img src="{{avd-cover-sample}}" alt="支出 1589.39 元、预算余额 410.61 元"><figcaption>分类、实付与划线原价</figcaption></figure>
+<figure><img src="{{avd-cover-narrow}}" alt="小屏大字模式的月度汇总"><figcaption>小屏大字号</figcaption></figure>
+<figure><img src="{{avd-cover-exact}}" alt="查看四项金额的精确值"><figcaption>点开金额明细</figcaption></figure>
+</div>
+</section>
+<section>
+<h2>开启自动记账和详情弹窗</h2>
+<p>通知使用权和付款页辅助识别可分别开启。辅助服务处理已勾选应用中的可见交易文字，跳过密码与编辑框，不会执行支付。需要手动补记时可以直接分享图片。</p>
+<details><summary>青穗怎样判断该不该弹窗？</summary>
+<p>当你点开交易、应用切换页面或进入付款流程时，青穗会短暂等页面加载。点「付款」本身不会入账。只有看到明确的支付结果或单笔交易信息，才继续检查。停在同一页时，广告刷新和时间变化不会重新开始记账。</p>
+<p>青穗按含义查找实付、收付款方、商品、优惠和交易时间。多个优惠合并前会核对原价与实付的差额。如果有两个可能的支付金额，先让你点选。若单号、时间和商家等信息能确认是单笔详情，只缺实付金额，可以直接补填。</p>
+<p>弹出前会再检查当前窗口。已返回列表、切走或已记过的交易会跳过。同一笔的付款通知和页面结果会按交易号等信息核对，减少重复。</p>
+</details>
+<ol>
+<li><h3>开启总开关</h3>在空白首页点「设置自动记账」，或从「我的 → 自动记账」进入。阅读权限说明，开启「启用自动记账」。</li>
+<li><h3>勾选需要的应用</h3>打开「自动记账支持的应用」。提供支付宝、微信、云闪付、京东金融、京东商城、拼多多、美团、大众点评、美团外卖、阿里巴巴、闲鱼、盒马共 12 个来源开关。</li>
+<li><h3>先开付款通知识别</h3>进入「通知栏设置」，打开「识别付款通知」，点「系统通知使用权」，按系统提示选择青穗记账。回到应用确认「监听服务」显示已连接。允许青穗显示提醒是另一项独立权限。</li>
+<li><h3>打开详情确认页</h3>在「付款页辅助识别」打开「读取付款结果页」，在系统无障碍设置里启用青穗。返回后确认「辅助服务」显示已连接，「打开账单详情时弹出确认页」处于开启状态。通知使用权和无障碍服务分别控制两个渠道。</li>
+<li><h3>确认记到哪里</h3>在「偏好设置」里选账本、默认账户和重复判断时间。开启「付款成功时直接入账」会自动记录明确的新付款。希望每笔付款先看表单时，打开详情确认页并关闭直接入账。付款结果页可弹出核对，支付通知仍进入待确认。</li>
+<li><h3>查看结果</h3>进入「已识别的账单」核对或忽略待确认项。识别到相同交易号时会阻止重复保存。已经记过的单笔详情会跳过。若没有交易号，青穗还会参考时间、金额和商户，短时间同价付款请核对。</li>
+</ol>
+<div class="images">
+<figure><img src="{{avd-updated-auto}}" alt="自动记账入口"><figcaption>自动记账</figcaption></figure>
+<figure><img src="{{avd-116-probe-confirmed}}" alt="1.1.6 付款页辅助服务已连接，示例弹窗测试成功且未写入账本"><figcaption>开启详情确认，测试系统弹窗</figcaption></figure>
+<figure><img src="{{avd-updated-wechat}}" alt="微信识别状态和单次补识别"><figcaption>微信识别状态</figcaption></figure>
+</div>
+<aside>不用花钱测试。点「自动记账 → 测试识别规则 → 购物优惠」，应显示实付 3.99 元。预览不会记账，也不会测试系统授权是否已连接。</aside>
+</section>
+<section>
+<h2>微信或支付宝详情没弹窗时</h2>
+<p><b>先查三个开关。</b>在「我的 → 自动记账」打开「启用自动记账」，确认支持的应用中已勾选微信或支付宝。再到「付款页辅助识别」开启「读取付款结果页」和「打开账单详情时弹出确认页」。即使「辅助服务」显示「已连接」，应用里的开关也可能处于关闭状态。</p>
+<p><b>再试一次系统弹窗。</b>确认「辅助服务」已连接，点下方的「测试系统弹窗」。应弹出 12.80 元的样例，点「完成预览」可关闭，不会入账。这个测试只检查手机能否显示核对页。若升级后已授权却未连接，到系统设置里重新开启青穗无障碍服务，再回到青穗查看状态。</p>
+<p><b>页面能读到交易字段时</b>，未记过的单笔详情可弹出核对页。点「新增」保存，点「取消」或按返回退出。已记过的同一订单会跳过。进入「微信识别状态」或「支付宝识别状态」能查看最近一次处理结果。</p>
+<p><b>页面只有图片或没有可读文字时</b>，安卓 11 及以上可以分别开启「微信单次补识别」和「支付宝单次补识别」，默认关闭。可判断为支付结果或单笔详情、但读不到有效金额时，会尝试一次本机图像识别。没有可靠的单笔交易信息时，青穗不会自行读取整张图片。如需恢复侧边按钮，请到「付款页辅助识别」打开悬浮按钮开关。</p>
+<div class="images">
+<figure><img src="{{avd-1113-showQuick0}}" alt="付款页辅助识别里的悬浮按钮开关"><figcaption>悬浮按钮默认隐藏</figcaption></figure>
+<figure><img src="{{avd-1113-context-93}}" alt="虚构的水果店凭证和识别结果"><figcaption>注意商家名中的相似字</figcaption></figure>
+<figure><img src="{{avd-1113-context-90}}" alt="同一笔交易出现两个支付金额，可手动选择"><figcaption>有歧义时点选金额</figcaption></figure>
+</div>
+<p>纯图片中的相似字可能读错。测试时，图上“青禾水果店”的“青”曾被读成“责”，金额仍然正确。遇到这种情况，可以在核对页点商家名改正，再点「新增」。</p>
+<p>没有自动弹窗时，下拉快捷设置，点编辑并添加「识别当前账单」。安卓 13 及以上也可从辅助识别设置页申请添加。回到目标详情后点该开关。安卓 14 及以上读取当前应用窗口，安卓 11 至 13 读取当前屏幕。图片仅在本机内存处理。受保护页面可能无法取图，可以手动填写或导入账单。</p>
+<p>若青穗已取得结果但弹窗打开失败，可回到「我的 → 自动记账」找「核对刚才的账单」。该入口在有临时草稿时显示，最多保留 5 分钟，进程结束后会失效。</p>
+</section>
+<section>
+<h2>可选的截图文件夹</h2>
+<p><b>自动检查新截图。</b> 打开「自动检查新截图」，在系统选择器中指定一个专用文件夹。只检查授权后新加入的图片，旧图可手动选择。关闭此开关会解除目录授权。系统调度、后台限制和文件时间戳可能影响识别速度。</p>
+
+<aside class="warning">截图删除功能默认关闭。若主动开启，会尝试永久删除授权目录内已自动入账的原图。待确认、重复和手动选择的图片保留。建议保持关闭。</aside>
+</section>
+<section><h2>处理旧版重复记录</h2>
+<p>到「我的 → 自动记账 → 已识别的账单」。旧版自动检测产生的重复提示默认折叠，可点「清理旧版重复提示」。此操作保留已入账的账单和普通待确认交易。</p>
+<p>若检测到已经入账的相似交易，会出现「核对重复入账」。比对两条明细，只移除确认重复的那一笔。离开该页或再次改账前可以撤销最近一次移除。两笔金额相同也可能是两次消费，升级时不会批量删账。</p>
+</section>
+
+<section>
+<h2>日常使用</h2>
+<table>
+<tr><th>首页</th><td>点击支出标题可选择月份。金额过长时会调整字号，必要时省去千分位，或以万、亿、万亿显示。近似值标有「≈」，点「金额明细」可看精确到分的金额。账单右上是实付，优惠与划线原价在下一行。点账单可查看、修改、复制或删除。</td></tr>
+<tr><th>日历</th><td>切换月份，选日期查看当天明细或补记。大额在格子内简写，选中后显示精确金额。「更多设置」可以调整农历和一周起始日。</td></tr>
+<tr><th>资产</th><td>账户余额、账户间转账、报销、借入借出、部分还款、理财及物品估值。左侧眼睛可隐藏资产首页金额。账户间转账不计入收支，提现与还款需要核对两个账户。</td></tr>
+<tr><th>统计</th><td>按日、月、年或自选日期查看支出、收入、结余和资产走势。可切换图表、展开查看、按类别或时间段查明细。</td></tr>
+<tr><th>我的</th><td>多账本、分类关键词、自动修正、周期记账、愿望清单、分类和标签、主题、每日提醒和数据管理。周期账单遇到后台限制会在下次打开时补记。</td></tr>
+<tr><th>快捷记账</th><td>点右下角话筒图标，输入「昨天晚餐花了二十五块八」。可调用手机已安装的中文语音服务，优先请求离线识别。语音能否使用及联网方式取决于系统服务。</td></tr>
+</table>
+</section>
+<section>
+<h2>换手机和防止丢账</h2>
+<p><b>完整备份。</b> 在「我的 → 数据备份」里设置至少 8 位的备份密码，导出 .qsbackup 文件，另存到可靠位置。请单独保管密码，忘记后无法找回。完整备份含账本、设置及已保存的凭证，未压缩总量上限 28 MB。</p>
+<p><b>从备份恢复。</b> 在新设备选「从备份文件恢复」，输入密码并核对账本数和账单数。恢复会替换当前全部账本，请先备份原数据。恢复后需重新启用自动识别和提醒。</p>
+<p><b>历史明细。</b> 用「我的 → 导入导出」读取已解压的微信 XLSX 或 CSV、支付宝 CSV 或本应用导出的 CSV。检查导入预览中的收支和跳过原因。同一订单会去重，同一时刻的等额交易请核对后再勾选。明细 CSV 是明文，不能代替完整备份。</p>
+<p><b>云同步。</b> 安卓端可以连接自有的 HTTPS WebDAV 目录。填入目录地址、用户名和网盘应用密码，再单独设置同步密码。手动上传或取回整份加密账本，远程文件为 <code>qingsui-v1.qsbackup</code>。两端数据不会自动合并。已有文件的更新需要服务端支持 ETag 和条件写入。发生冲突时请先保存两端备份。断开连接只移除本机配置。</p>
+</section>
+<section>
+<h2>常见问题</h2>
+<details open><summary>为什么有的消费没有自动记上？</summary><p>先查看「已识别的账单」和「稳定运行设置」，检查来源开关、最低金额、忽略关键词和后台状态。付款应用可能隐藏金额，手机也可能暂停后台服务。不能保证各版本的 12 款应用每笔都能识别。请定期与支付平台账单核对。</p></details>
+<details><summary>如何让分类更准确？</summary><p>在「我的 → 分类关键词」添加常用商家及分类。开启「从修改中学习」后，修正确认账单时的分类和账户可以形成商家规则。在「自动修正管理」里查看或删除。</p></details>
+<details><summary>哪些权限可以关闭？</summary><p>手工记账不需要通知读取、无障碍服务或截图目录权限。通知使用权可能接触通知内容，辅助服务可以读取屏幕文字。请按需授权。关闭自动记账总开关会停止后台交易识别，系统权限可在系统设置中单独撤销。</p></details>
+<details><summary>账单存在哪里？</summary><p>安卓账单保存在应用私有目录，应用内本地文件没有额外的账本密码。加密适用于密码保护的备份和云端副本。卸载或清除应用数据前请先导出备份。可在「更多设置」启用禁止本应用截屏。</p></details>
+<details><summary>电脑版和手机会互通吗？</summary><p>两端数据各自独立，可通过完整备份手动迁移。电脑体验版默认显示样例，点首页顶部提示切换到独立本地账本。文件所在路径和浏览器会影响本地存储，清理缓存或更换浏览器前请先备份。手机通知、付款页、截图识别、语音和 WebDAV 请用 APK。</p></details>
+</section>
+</main>
+<footer><a href="./验证记录.html">查看本次验证记录及应用截图</a><br>青穗记账 v1.1.13　·　cn.qingsui.ledger<br>APK 的 SHA-256 校验值<br><code>{{hash}}</code></footer>
+</body>
+</html>

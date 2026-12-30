@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">青穗记账</string>
+    <string name="notification_service">青穗记账 · 付款通知识别</string>
+    <string name="screen_service">青穗记账 · 付款页辅助识别</string>
+    <string name="screen_description">在你开启后，只处理已选应用的付款成功与单笔账单，详情弹窗由你确认。微信和支付宝的单次图像识别需另行开启，仅在本机处理，不保存屏幕图片。跳过密码和输入框，不点击、不操作支付。可随时关闭。</string>
+    <style name="BaseQingsuiTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#579E87</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#F6F6F6</item>
+        <item name="android:statusBarColor">#F6F6F6</item>
+        <item name="android:navigationBarColor">#254039</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="ReviewHelperTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+    <style name="QingsuiTheme" parent="BaseQingsuiTheme"/>
+</resources>
