@@ -22,3 +22,16 @@ dist/
 __pycache__/
 交付/
 青穗记账-电脑体验版.html
+
+# 本地资料、备份和开发凭据
+/本地资料/
+*.qsbackup
+*.jpeg
+*.pfx
+*.ks
+.env
+.env.*
+!.env.example
+*.local.properties
+Thumbs.db
+.DS_Store

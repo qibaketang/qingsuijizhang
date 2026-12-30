@@ -99,7 +99,7 @@ with ZipFile(apk) as z, ZipFile(lab_apk) as lab:
     assert len(json.loads(z.read('assets/sources.json')))==12
     assert b'ledger.wxtest' not in z.read('assets/sources.json')
 preview='青穗记账-电脑体验版.html'
-shutil.copyfile(root/preview,dest/preview)
+shutil.copyfile(root/'dist'/preview,dest/preview)
 sample='识别测试样例-36.50元.png'
 shutil.copyfile(assets/'test-receipt.png',dest/sample)
 source_template=(root/'docs/guide.html').read_text('utf8')
