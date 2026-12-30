@@ -1,7 +1,9 @@
 """Android integration checks. Refuses to operate on a physical device, a different AVD or an existing ledger."""
 import json, pathlib, subprocess, time, re, os, sys, xml.etree.ElementTree as ET
 base=pathlib.Path(__file__).resolve().parent.parent
-adb=base/'.tooling/sdk/platform-tools/adb.exe'
+dev_config=base/".tooling"/"dev-root.txt"
+dev_root=pathlib.Path(dev_config.read_text("utf-8-sig").strip()) if dev_config.is_file() else base/".tooling"
+adb=dev_root/"sdk/platform-tools/adb.exe"
 out=base/'test-results'
 out.mkdir(exist_ok=True)
 app='cn.qingsui.ledger'

@@ -29,7 +29,7 @@ try {
     }
     $tasks = @(':app:assembleRelease',':app:lintRelease',':app:testReleaseUnitTest','--no-daemon','--console=plain')
     if($Offline){$tasks+='--offline'}
-    $runner = if(Test-Path -LiteralPath "$Root\.tooling\gradle-8.11.1\bin\gradle.bat"){"$Root\.tooling\gradle-8.11.1\bin\gradle.bat"}else{"$Root\gradlew.bat"}
+    $runner = if(Test-Path -LiteralPath "$DevRoot\gradle-8.11.1\bin\gradle.bat"){"$DevRoot\gradle-8.11.1\bin\gradle.bat"}else{"$Root\gradlew.bat"}
     & $runner @tasks *> $log
     if($LASTEXITCODE){Get-Content -LiteralPath $log -Tail 40;throw 'Release build failed.'}
     Get-Content -LiteralPath $log -Tail 4
