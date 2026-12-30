@@ -186,6 +186,33 @@ try{
     await ctx.close();checks.push('corrected amount conflict requires explicit approval')
   }
   {
+    const db=C.copy(d)
+    const detail='账单详情 全部账单\n清溪超市湖畔店\n-40.47\n交易成功\n支付时间 2026-12-29 18:07:59\n付款方式 花呗\n商品说明 12345678901234567890123456\n推荐服务\n利息7.2折，立减25.12元\n去分期'
+    const open=()=>C.ingest(db,detail,'ali','screen',now,false,{hint:'detail',interactive:true})
+    const first=open()
+    assert.equal(first.cents,4047)
+    assert.equal(first.discount,0)
+    assert.equal(first.note,'')
+    const saved={...first,id:'similar'}
+    delete saved.status
+    db.records.push(saved)
+    const proposal=open()
+    assert(proposal.picked&&proposal.review)
+    const ctx=await sheet(390,844,db,proposal)
+    assert.equal(await page.getByLabel('修改商家').inputValue(),'清溪超市湖畔店')
+    assert.equal(await page.getByLabel('修改金额').textContent(),'−40.47')
+    await text('有相近账单，请核实是否为另一笔交易').waitFor()
+    await shot('review-ali-similar')
+    await tap('核对重复')
+    await text('另记一笔').waitFor()
+    await page.locator('.dialog').getByText('取消',{exact:true}).click()
+    await page.locator('.dialog').waitFor({state:'hidden'})
+    assert.equal((await frame()).state.records.length,1)
+    await tap('取消')
+    assert.deepEqual(await frame(),{rev:1,state:db,saved:false})
+    await ctx.close();checks.push('historical Alipay near-match, ad ignored and both cancellations leave the ledger unchanged')
+  }
+  {
     const selected=C.ingest(d,'账单详情\n春天超市\n-36.70\n当前状态 支付成功\n商品说明 日用品\n支付时间 2026-12-20 14:39\n付款方式 零钱\n交易单号 STORE2026122901\n账单服务\n全部账单\n本月支出 987.65','wx','screen',now,false,{hint:'picked'})
     assert.equal(selected.cents,3670)
     const ctx=await sheet(390,844,d,selected)

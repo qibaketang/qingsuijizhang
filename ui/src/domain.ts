@@ -13,7 +13,7 @@ export type Holding={id:string,book:string,name:string,kind:'invest'|'item',cost
 export type Wish={id:string,book:string,name:string,target:number,saved:number,date:string,done:boolean,note:string}
 export type Rule={id:string,type:Kind,book:string,keyword:string,category:string,account:string,app:string}
 export type Category={id:string,name:string,type:Kind,icon:string}
-export type Auto={enabled:boolean,notifications:boolean,access:boolean,details:boolean,showQuick?:boolean,wxOcr:boolean,aliOcr?:boolean,ocr:boolean,watch:boolean,removeShot:boolean,alert:boolean,direct:boolean,
+export type Auto={enabled:boolean,notifications:boolean,access:boolean,details:boolean,showQuick?:boolean,wxOcr:boolean,wxBlankOcr?:boolean,aliOcr?:boolean,ocr:boolean,watch:boolean,removeShot:boolean,alert:boolean,direct:boolean,
   apps:string[],book:string,account:string,dedup:number,allowIncome:boolean,minCents:number,learn:boolean,ignored:string[]}
 export type Settings={name:string,avatar:string,hidden:boolean,weekMonday:boolean,lunar:boolean,theme:string,dismissed:string[],plus:boolean,reminder:boolean,remindAt:string,secure?:boolean,large?:boolean}
 export type DB={version:1,lineage:string,updated:number,current:string,books:Book[],records:Bill[],accounts:Account[],debts:Debt[],holdings:Holding[],wishes:Wish[],

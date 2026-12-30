@@ -87,7 +87,7 @@ export function Split(){
 export function About(){
   const nav=useNav()
   return <Page title="关于青穗">
-    <Card cls="about"><Mark size={68}/><h2>青穗记账</h2><small>1.1.13 · {android?'安卓个人版':'电脑体验版'}</small></Card>
+    <Card cls="about"><Mark size={68}/><h2>青穗记账</h2><small>1.1.14 · {android?'安卓个人版':'电脑体验版'}</small></Card>
     <Card cls="article"><h2>数据与隐私</h2>
       <p>{android?'账本和凭证保存在本机应用目录，卸载或清除数据前请先备份。':'账本和图片保存在当前浏览器，清除站点数据可能丢失记录。请及时导出备份。'}</p>
       <p>自动记账默认关闭。开启后仅在你选择的渠道读取交易结果，提取金额、时间、商家、来源等字段。不会点击支付、读取验证码完成验证或执行资金操作。</p>

@@ -91,7 +91,7 @@ var LedgerCore = (function () {
       records:[], accounts:[], debts:[], holdings:[], wishes:[], plans:[], rules:[], fixes:[], inbox:[],
       categories:cats, tags:[],
       settings:{name:"记账人",avatar:"",hidden:false,weekMonday:false,lunar:true,theme:"mint",dismissed:[],plus:false,reminder:false,remindAt:"20:00"},
-      auto:{enabled:false,notifications:true,access:false,details:true,showQuick:false,wxOcr:false,aliOcr:false,ocr:true,watch:false,removeShot:false,alert:true,direct:true,
+      auto:{enabled:false,notifications:true,access:false,details:true,showQuick:false,wxOcr:false,wxBlankOcr:false,aliOcr:false,ocr:true,watch:false,removeShot:false,alert:true,direct:true,
         apps:APPS.map(function(a){return a[0];}),book:"",account:"",dedup:150,allowIncome:true,minCents:1,learn:false,ignored:[]}
     };
   }
@@ -215,7 +215,9 @@ var LedgerCore = (function () {
   function receiptAmounts(s) {
     // Ignore offers, not discounts actually applied to this transaction.
     // Keep non-price lines intact for the safety, list and duplicate checks.
-    return s.replace(/(^|\n)[ \t]*(?:去?领(?:取)?(?:优惠)?券|下次(?:支付|付款|消费|可省)|最高(?:立减|可省|减免)|可领(?:取)?红包|可享(?:立减|优惠)|再买一单|领取奖励)[^\n]{0,80}(?=\n|$)/g,"$1")
+    return s.replace(/(?:^|\n)[ \t]*(?:推荐服务|分期服务|分期优惠)[ \t:：]*\n?(?:[^\n]{0,28}\n)?[^\n]{0,30}(?:利息|手续费|费率|分期|去分期)[^\n]{0,60}(?:\n[ \t]*(?:立减|可省|优惠|折扣)[^\n]{0,30})?(?=\n|$)/g,"\n")
+      .replace(/(?:^|\n)[ \t]*(?:利息|分期手续费|分期利率)[^\n]{0,40}(?:折|优惠|立减|分期)[^\n]{0,40}(?=\n|$)/g,"\n")
+      .replace(/(^|\n)[ \t]*(?:去?领(?:取)?(?:优惠)?券|下次(?:支付|付款|消费|可省)|最高(?:立减|可省|减免)|可领(?:取)?红包|可享(?:立减|优惠)|再买一单|领取奖励)[^\n]{0,80}(?=\n|$)/g,"$1")
       .replace(/(?:运费|服务费|配送费|包装费|手续费|找零|可用积分|已获积分|奖励金|应还余额|剩余应还)[\s:¥￥元+\-]*\d{1,10}(?:\.\d\d?)?(?:\s*元)?(?=$|[^\d.])/g,"\n");
   }
   function receiptParty(s,kind) {
@@ -485,7 +487,7 @@ var LedgerCore = (function () {
     if(!manual&&screen&&when.dated&&when.date!==dateStr(new Date(now)))detail=true;
     var note=manual?s.slice(0,180):refund?"退款":isTransfer?"账户划转":productNote(s)||
       (/已发红包|发出.{0,4}红包|红包已|领取.{0,15}红包|微信红包/.test(s)?"红包":/转账成功|转账给|向.{1,18}转账|转账到账|转账已收款/.test(s)?"转账":"");
-    if(mer===note)note="";
+    if(mer===note||readable&&/^(?:\*{3}[\s-]*)+$/.test(note))note="";
     var saved=kind==="out"&&discount&&amt.rank>=75?cents(discount[1])||0:0;
     if(readable&&kind==="out"&&amt.rank>=75&&discount)saved=combinedDiscount(prices,amt.value,saved);
     var result={type:kind,cents:amt.value,discount:saved,
@@ -664,6 +666,10 @@ var LedgerCore = (function () {
       if(!/[0-9¥￥]/.test(row)){
         var withoutNav=row.replace(nav,"");
         if(withoutNav!==row){
+          var heading=withoutNav.replace(/[，,、|·\s]|按钮|返回|更多|标题|导航|链接/g,"");
+          if(/^(?:账单|交易|订单|付款|支付|转账|退款|收款|收支)(?:详情|明细)$/.test(heading)){
+            kept.push(heading);continue;
+          }
           var rest=withoutNav.replace(/(?:返回|查看|点击|进入|前往|打开|更多|联系商家|商家服务|支付宝|账单服务|账单管理|导航|首页|按钮|链接|选项|记录|跳转|去|我的|[›»>→·|.,，:、<（）() \t])/g,"");
           if(!rest||!detailFields.test(row)&&!/当前状态|交易状态|支付成功|付款成功|交易成功|账单详情|交易详情/.test(row))continue;
         }
@@ -852,6 +858,15 @@ var LedgerCore = (function () {
     }
     var partial=channel==="screen"&&event&&event.hint==="partial",hint=event&&event.hint,body=input;
     if(partial&&!active)return skip("context");
+    // An image of a WeChat page with no accessible text can only produce an
+    // editable proposal. Consent can be revoked while the OCR job is running.
+    var windowReview=hint==="wxWindow";
+    if(windowReview){
+      if(!active||app!=="wx"||db.auto.wxOcr!==true||db.auto.wxBlankOcr!==true)return skip("context");
+      body=receiptText(input);
+      if(!/(?:当前状态|交易状态|付款方式|支付方式|支付时间|交易时间|账单详情|转账详情|交易单号|微信支付凭证|商品说明|收款时间|转账时间)/.test(body))return skip("context");
+      hint="detail";
+    }
     if(channel==="screen"&&hint==="breakdown"){
       var sourceText=normalized(input),verified=discountBreakdown(sourceText,true);
       if(!active||!verified||!verified.balanced||unclearCompletion.test(sourceText))return skip("context");
@@ -860,6 +875,7 @@ var LedgerCore = (function () {
     var p=partial?partialDetail(db,input,app,now):draft(db,body,app,channel,now,hint);
     if(partial&&!p)return skip("context");
     if(!p)return skip("unreadable");
+    if(windowReview&&(!p.detail||!(p.cents>0)||p.grossOnly))return skip("context");
     var grossOnly=p.grossOnly;
     if(grossOnly){
       if(!active||db.auto.minCents>1)return skip("context");
@@ -884,6 +900,14 @@ var LedgerCore = (function () {
       if(dup){
         if(dup.status==="pending")p.pendingId=dup.id;
         else if(dup.status==="ignored"||dup.status==="removed")p.reason="这笔已忽略或删除，请确认是否重新添加";
+        else if(active&&hint==="detail"&&p.detail&&p.cents>0&&p.merchant&&p.dated&&p.clocked&&
+           !(p.app===dup.app&&p.order&&(p.order===dup.order||p.order===dup.shopOrder||p.shopOrder&&p.shopOrder===dup.order))){
+          // A minute and amount match cannot prove these are the same order.
+          // Reuse the existing manual double-confirmation path. No new row
+          // is written unless the user explicitly chooses a separate bill.
+          p.picked=true;
+          p.reason="有相近账单，请核实是否为另一笔交易";
+        }
         else {if(event&&event.feedback)event.known=true;return null;}
       }
       p.review=true;

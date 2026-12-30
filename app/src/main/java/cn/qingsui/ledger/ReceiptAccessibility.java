@@ -7,10 +7,6 @@ import android.graphics.*;
 import android.hardware.HardwareBuffer;
 import android.os.*;
 import android.view.Display;
-import android.view.Gravity;
-import android.view.WindowManager;
-import android.widget.Button;
-import android.graphics.drawable.GradientDrawable;
 import android.view.accessibility.*;
 import android.widget.Toast;
 import org.json.JSONObject;
@@ -26,8 +22,6 @@ public final class ReceiptAccessibility extends AccessibilityService {
     private final Runnable read=this::inspect;
     private final Runnable checkOwner=this::checkOwnerWindow;
     private ReviewOverlay overlay;
-    private Button quick;
-    private String quickPackage="";
     private static void diag(String stage){
         // Fixed outcomes only. No text, amounts, window IDs or receipt data.
         android.util.Log.i("QingsuiCheck",stage);
@@ -43,79 +37,9 @@ public final class ReceiptAccessibility extends AccessibilityService {
         }catch(RuntimeException ignored){}
         return active;
     }
-    private int quickWindow=-1,lastOffered=-1;
-    private final Runnable dismissQuick=this::hideQuick;
-    private final Runnable checkQuick=new Runnable(){
-        public void run(){
-            if(quick==null)return;
-            if(!unlocked()||!windowActive(quickWindow)&&!sameRoot(quickWindow)){
-                diag("action_owner_changed");hideQuick();
-            }else handler.postDelayed(this,850);
-        }
-    };
-    private boolean sameRoot(int id){
-        AccessibilityNodeInfo root=null;
-        try{
-            root=getRootInActiveWindow();
-            return root!=null&&root.getWindowId()==id&&Qingsui.of(this).store.wallet(String.valueOf(root.getPackageName()));
-        }catch(RuntimeException ignored){return false;}
-        finally{if(root!=null)root.recycle();}
-    }
-    private void hideQuick(){
-        handler.removeCallbacks(checkQuick);handler.removeCallbacks(dismissQuick);
-        if(quick==null)return;
-        try{getSystemService(WindowManager.class).removeViewImmediate(quick);}catch(RuntimeException ignored){}
-        quick=null;quickWindow=-1;quickPackage="";
-    }
-    // Blank WeChat WebViews also host unrelated pages. Only the user's tap
-    // authorizes a single read of this particular window. Never sample it here.
-    private void offerQuick(String pkg,int window){
-        LedgerStore store=Qingsui.of(this).store;
-        if(!store.quickEnabled(pkg))return;
-        if(window<0||window==lastOffered||
-            !store.wallet(pkg)||Build.VERSION.SDK_INT<30||!unlocked())return;
-        hideQuick();
-        float d=getResources().getDisplayMetrics().density;
-        Button b=new Button(this);
-        b.setText("识别此账单");b.setTextColor(Color.WHITE);b.setTextSize(14);
-        b.setContentDescription("识别此账单，仅本次取图核对");
-        GradientDrawable bg=new GradientDrawable();bg.setColor(0xff337966);bg.setCornerRadius(24*d);
-        b.setBackground(bg);b.setPadding((int)(16*d),0,(int)(16*d),0);
-        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,(int)(46*d),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT);
-        lp.gravity=Gravity.END|Gravity.CENTER_VERTICAL;lp.x=(int)(10*d);lp.y=(int)(80*d);
-        lp.setTitle("青穗记账 · 识别此账单");
-        b.setOnClickListener(v->{
-            if(quick!=b)return;
-            hideQuick();manualPending=true;handler.removeCallbacks(read);scheduled=-1;
-            handler.postDelayed(()->{
-                manualPending=false;
-                if(!unlocked()||overlay!=null||!store.quickEnabled(pkg))return;
-                AccessibilityNodeInfo r=null;
-                try{
-                    r=getRootInActiveWindow();
-                    if(r==null&&Build.VERSION.SDK_INT>=34&&windowActive(window)&&gate.pkg().equals(pkg)&&gate.window()==window){
-                        gate.manual(pkg,window,SystemClock.uptimeMillis());gate.consume("detail");
-                        singleImage(pkg,gate.token(),"detail",window,true,"");return;
-                    }
-                    if(r==null||r.getWindowId()!=window||!pkg.equals(String.valueOf(r.getPackageName()))){
-                        message("页面已切换，本次未取图");return;
-                    }
-                    gate.manual(pkg,window,SystemClock.uptimeMillis());inspect();
-                }catch(RuntimeException ignored){message("未能读取页面，请分享截图核对");}
-                finally{if(r!=null)r.recycle();}
-            },150);
-        });
-        try{
-            getSystemService(WindowManager.class).addView(b,lp);quick=b;
-            quickPackage=pkg;lastOffered=quickWindow=window;diag("action_shown");
-            handler.postDelayed(checkQuick,500);handler.postDelayed(dismissQuick,20000);
-        }catch(RuntimeException ignored){diag("action_failed");hideQuick();}
-    }
     private long scheduled=-1,settleEpoch=-1,blockUntil,imageEpoch=-1,retryEpoch=-1;
     private long proposalEpoch=-1;
+    private long blankWaitEpoch=-1,blankCaptureEpoch=-1;
     private int proposalKey;
     private final Set<String> seenWallets=new HashSet<>();
     private boolean registered,manualPending;
@@ -123,7 +47,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
         @Override public void onReceive(Context c,Intent i){
             if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())){
                 handler.removeCallbacks(read);scheduled=-1;
-                hideQuick();if(overlay!=null)overlay.close();
+                if(overlay!=null)overlay.close();
                 if(!gate.closed())gate.clear();
             }
             else if(overlay!=null)overlay.close();
@@ -142,7 +66,6 @@ public final class ReceiptAccessibility extends AccessibilityService {
         ReceiptAccessibility current=service.get();
         if(current==null)return;
         try{
-            if(current.quick!=null&&!Qingsui.of(current).store.quickEnabled(current.quickPackage))current.hideQuick();
             if(current.overlay!=null&&!current.overlay.allowed())current.overlay.close();
             AccessibilityServiceInfo info=current.getServiceInfo();
             if(info!=null){
@@ -183,7 +106,9 @@ public final class ReceiptAccessibility extends AccessibilityService {
     private void message(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     static void known(String pkg,long visit){
         ReceiptAccessibility c=service.get();
-        if(c!=null&&c.gate.isManual()&&c.overlay==null&&c.current(pkg,visit))c.message("青穗记账 · 这笔账已记过");
+        if(c==null||c.overlay!=null||!c.current(pkg,visit))return;
+        if(c.gate.isManual()||Qingsui.of(c).store.alerts()&&c.stillOnReceipt(pkg,visit)
+                &&c.gate.allowProposal(c.proposalKey))c.message("青穗记账 · 这笔已入账，无需重复添加");
     }
     static void booked(String pkg,long visit,JSONObject candidate){
         ReceiptAccessibility c=service.get();
@@ -242,6 +167,8 @@ public final class ReceiptAccessibility extends AccessibilityService {
                 (ReceiptGate.linkedReceipt(text)||ReceiptGate.discountReview(text));
             if(!linked&&ReceiptGate.blocked(text))return false;
             if(visit==proposalEpoch&&proposalKey!=0&&proposalKey!=ReceiptGate.identity(text))return false;
+            if(visit==blankCaptureEpoch)return Qingsui.of(this).store.blankWechatAssist(pkg)
+                &&!f.editable&&!f.checkout&&text.isEmpty();
             if(visit==imageEpoch)return !f.editable&&(!f.checkout||linked);
             return !gate.automaticScene(text,linked,SystemClock.uptimeMillis()).isEmpty();
         }catch(RuntimeException ignored){return false;}
@@ -254,7 +181,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
     private void show(String pkg,JSONObject review){
         Qingsui app=Qingsui.of(this);
         try{
-            hideQuick();overlay=new ReviewOverlay(this,pkg,review);
+            overlay=new ReviewOverlay(this,pkg,review);
             overlay.show();diag("review_shown");
             handler.postDelayed(checkOwner,800);
         }catch(RuntimeException e){
@@ -302,8 +229,6 @@ public final class ReceiptAccessibility extends AccessibilityService {
                     (event.getWindowChanges()&AccessibilityEvent.WINDOWS_CHANGE_REMOVED)!=0)overlay.close();
             return;
         }
-        if(quick!=null&&(event.isPassword()||event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&
-                event.getWindowId()>=0&&event.getWindowId()!=quickWindow))hideQuick();
         if(event.getPackageName()==null||event.isPassword()||overlay!=null||manualPending)return;
         String pkg=event.getPackageName().toString();
         Qingsui app=Qingsui.of(this);
@@ -338,10 +263,6 @@ public final class ReceiptAccessibility extends AccessibilityService {
         if(!gate.signal(pkg,event.getWindowId(),activity,state,click,cue,now)&&
            !(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED&&
              (event.getContentChangeTypes()&AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE)!=0&&gate.loaded(now)))return;
-        if(ReceiptGate.listTitle(cue)||click&&ReceiptGate.selectedDetail(cue)){
-            hideQuick();
-            lastOffered=-1;
-        }
         if(scheduled!=gate.token())schedule(click?300:180);
     }
     private void schedule(long delay){
@@ -375,7 +296,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
             if(root==null||!pkg.equals(String.valueOf(root.getPackageName()))){
                 if(wallet&&root==null&&gate.blankWebView()&&windowActive(gate.window())&&!manual&&
                         (!gate.canCheck(uptime)||settleEpoch==epoch)){
-                    diag("web_no_root");offerQuick(pkg,gate.window());
+                    diag("web_no_root");
                 }
                 if(root==null&&gate.blankWebView()&&settleEpoch!=epoch&&gate.canCheck(uptime)){
                     settleEpoch=epoch;schedule(250);return;
@@ -404,9 +325,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
                 return;
             }
             if(fields.blocked||fields.password||fields.chat||ReceiptGate.blocked(raw)&&!linked){
-                hideQuick();
                 if(fields.list&&!fields.blocked&&!fields.password&&!fields.chat&&!manual){
-                    if(lastOffered==root.getWindowId())lastOffered=-1;
                     gate.observedList();
                     if(gate.canCheck(uptime))again();
                     else if(wallet){
@@ -421,19 +340,26 @@ public final class ReceiptAccessibility extends AccessibilityService {
             String scene=gate.automaticScene(raw,linked,uptime);
             if(scene.isEmpty()){
                 if(ReceiptGate.overview(raw)||!ReceiptGate.settled(raw)){
-                    hideQuick();
                     if(gate.paymentArmed(uptime))again();
                     return;
                 }
-                boolean sparse=raw.trim().isEmpty()||raw.matches("[\\s关闭返回更多微信支付宝按钮网页加载中…·.×]*");
-                boolean possibleWeb=gate.blankWebView()||sparse&&fields.nodes<=8||
-                    raw.matches("(?s).*(?:交易记录详情|账单信息|付款凭证|转账记录|交易金额|交易单号|商户单号|退款记录|红包详情|交易对方|账单服务).*");
-                if(wallet&&!manual&&possibleWeb&&!fields.editable&&!fields.checkout&&!gate.hasCue()){
-                    if(settleEpoch!=epoch&&gate.canCheck(uptime)){
-                        settleEpoch=epoch;schedule(220);return;
+                if(raw.isEmpty()&&fields.nodes<=8&&!fields.editable&&!fields.checkout&&
+                        gate.emptyWechatPage(uptime)&&app.store.blankWechatAssist(pkg)){
+                    // A loading page may become readable. Recheck the same
+                    // foreground window once after the transition settles.
+                    if(blankWaitEpoch!=epoch){
+                        if(gate.canCheck(uptime)){
+                            blankWaitEpoch=epoch;diag("wx_empty_wait");schedule(860);
+                        }
+                        return;
                     }
-                    if(quick==null&&app.store.imageAssist(pkg))offerQuick(pkg,root.getWindowId());
+                    if(Build.VERSION.SDK_INT>=34&&root.getWindowId()>=0){
+                        gate.consume("detail");blankCaptureEpoch=epoch;
+                        singleImage(pkg,epoch,"wxWindow",root.getWindowId(),false,"");
+                    }
+                    return;
                 }
+                boolean sparse=raw.trim().isEmpty()||raw.matches("[\\s关闭返回更多微信支付宝按钮网页加载中…·.×]*");
                 if(wallet&&gate.hasCue()&&!fields.editable)app.statusFor(app.store.sourceId(pkg),true,"进入支付页，尚未读到交易字段");
                 if(gate.mayLoad()||sparse){
                     if(gate.canCheck(uptime))again();
@@ -442,7 +368,6 @@ public final class ReceiptAccessibility extends AccessibilityService {
                 }
                 return;
             }
-            hideQuick();
             if(scene.equals("detail")&&!app.store.details()){gate.consume(scene);return;}
             boolean hasAmount=ReceiptGate.amount(raw);
             // Give async WebView fields a single chance to settle, then lock the visit.
@@ -473,10 +398,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
         ReceiptAccessibility c=service.get();
         app.statusFor(app.store.sourceId(pkg),true,"未识别出完整交易，请打开单笔详情或分享截图");
         if(c==null||c.overlay!=null||!c.current(pkg,visit))return;
-        if(c.retryEpoch==visit||c.imageEpoch==visit){
-            if("detail".equals(hint))c.offerQuick(pkg,c.gate.window());
-            return;
-        }
+        if(c.retryEpoch==visit||c.imageEpoch==visit)return;
         c.retryEpoch=visit;
         c.handler.postDelayed(()->{
             if(c.overlay!=null||!c.current(pkg,visit))return;
@@ -499,6 +421,20 @@ public final class ReceiptAccessibility extends AccessibilityService {
         final List<String> values=new ArrayList<>();
         int nodes,size;
         boolean blocked,chat,password,editable,checkout,list;
+    }
+    private void readWindowCue(AccessibilityNodeInfo root,Fields fields){
+        if(!fields.values.isEmpty()||fields.password||fields.chat||fields.blocked||fields.editable)return;
+        AccessibilityWindowInfo win=null;
+        try{
+            win=root.getWindow();
+            if(win==null||win.getId()!=root.getWindowId()||win.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)return;
+            String cue=ReceiptGate.windowCue(win.getTitle());
+            if(!cue.isEmpty()){
+                fields.values.add(cue);
+                fields.list=ReceiptGate.listTitle(cue);
+            }
+        }catch(RuntimeException ignored){}
+        finally{if(win!=null)win.recycle();}
     }
     private void collect(AccessibilityNodeInfo node,Fields f,int depth){
         if(f.blocked||f.chat||f.password||depth>42||f.nodes++>480||f.size>=7600)return;
@@ -536,21 +472,25 @@ public final class ReceiptAccessibility extends AccessibilityService {
             AccessibilityNodeInfo child=node.getChild(i);
             if(child!=null)try{collect(child,f,depth+1);}finally{child.recycle();}
         }
+        if(depth==0&&f.values.isEmpty()&&Qingsui.of(this).store.wallet(gate.pkg()))readWindowCue(node,f);
     }
     @androidx.annotation.RequiresApi(30)
     private void singleImage(String pkg,long epoch,String scene,int window,boolean manual,String partial){
         Qingsui app=Qingsui.of(this);
+        boolean blank=scene.equals("wxWindow");
+        if(blank&&!app.store.blankWechatAssist(pkg))return;
         if(!current(pkg,epoch)||!app.store.imageAssist(pkg))return;
         if(imageEpoch==epoch)return;imageEpoch=epoch;diag("image_requested");
         if(!partial.isEmpty()){proposalEpoch=epoch;proposalKey=ReceiptGate.identity(partial);}
         TakeScreenshotCallback callback=new TakeScreenshotCallback(){
             @Override public void onSuccess(ScreenshotResult result){
                 HardwareBuffer buffer=result.getHardwareBuffer();
-                if(!current(pkg,epoch)||!app.store.imageAssist(pkg)){buffer.close();return;}
+                if(!current(pkg,epoch)||!app.store.imageAssist(pkg)||blank&&!app.store.blankWechatAssist(pkg)){buffer.close();return;}
                 app.receiptImages.execute(()->{
                     try{
                         Bitmap image;
                         try(HardwareBuffer ref=buffer){
+                            if(blank&&!app.store.blankWechatAssist(pkg))return;
                             Bitmap hardware=Bitmap.wrapHardwareBuffer(ref,result.getColorSpace());
                             if(hardware==null)throw new IllegalStateException();
                             try{image=hardware.copy(Bitmap.Config.ARGB_8888,false);}
@@ -559,6 +499,15 @@ public final class ReceiptAccessibility extends AccessibilityService {
                         String text=ReceiptOcr.recognize(image,0);
                         handler.post(()->{
                             if(!current(pkg,epoch)||!app.store.imageAssist(pkg))return;
+                            if(blank){
+                                if(!app.store.blankWechatAssist(pkg)||!stillOnReceipt(pkg,epoch))return;
+                                if(!ReceiptGate.wechatWindowReceipt(text)){
+                                    failed("wx_not_detail","没有确认是单笔微信账单，已跳过");return;
+                                }
+                                diag("wx_detail_ready");
+                                app.accept(pkg,text,"screen",System.currentTimeMillis(),"wxWindow","",epoch);
+                                return;
+                            }
                             boolean linked=ReceiptGate.linkedReceipt(text);
                             String rejection=ReceiptGate.imageRejection(text,manual||linked);
                             if(!rejection.isEmpty()){
@@ -590,21 +539,21 @@ public final class ReceiptAccessibility extends AccessibilityService {
             @Override public void onFailure(int code){failed("capture_failed_"+code,"系统未能提供当前窗口图片");}
             private void failed(String stage,String reason){
                 if(epoch!=gate.token())return;
+                if(blank&&!app.store.blankWechatAssist(pkg))return;
                 diag(stage);app.statusFor(app.store.sourceId(pkg),true,reason);
                 if(!current(pkg,epoch)||!app.store.details()||!app.store.imageAssist(pkg))return;
                 if(manual)app.accept(pkg,reason,"screen",System.currentTimeMillis(),"empty","",epoch);
                 else if(!partial.isEmpty()&&(stage.startsWith("capture_failed_")||stage.equals("ocr_empty")))
                     app.accept(pkg,partial,"screen",System.currentTimeMillis(),"partial","",epoch);
-                else if(scene.equals("detail"))offerQuick(pkg,window);
             }
         };
         try{
             if(Build.VERSION.SDK_INT>=34)takeScreenshotOfWindow(window,getMainExecutor(),callback);
-            else takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),callback);
+            else if(!blank)takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),callback);
         }catch(RuntimeException ex){callback.onFailure(ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR);}
     }
     @Override public void onInterrupt(){
-        hideQuick();handler.removeCallbacksAndMessages(null);gate.clear();scheduled=-1;manualPending=false;
+        handler.removeCallbacksAndMessages(null);gate.clear();scheduled=-1;manualPending=false;
         if(overlay!=null)overlay.close();
     }
     @Override public void onDestroy(){

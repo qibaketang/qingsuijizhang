@@ -10,6 +10,56 @@ function fresh(auto={}){
 function screen(db,text,hint='detail',key='ali'){
   return C.ingest(db,text,key,'screen',now,false,{interactive:true,hint,feedback:true})
 }
+test('empty WeChat browser windows need separate consent and never silently book a receipt',()=>{
+  const raw='青禾水果店\n-21.35\n当前状态 支付成功\n支付金额 21.35元\n付款方式 零钱'
+  const opts={wxOcr:true,wxBlankOcr:true,direct:true}
+  const s=fresh(opts)
+  const candidate=screen(s,raw,'wxWindow','wx')
+  assert.deepEqual([candidate.review,candidate.cents,candidate.merchant],[true,2135,'青禾水果店'])
+  for(const wrong of [{wxOcr:false},{wxBlankOcr:false},{wxBlankOcr:undefined},{wxBlankOcr:'false'},{details:false},{access:false},{apps:['ali']},{minCents:2300},{ignored:['水果']}])
+    assert.equal(screen(fresh({...opts,...wrong}),raw,'wxWindow','wx'),null)
+  assert.equal(screen(s,raw,'wxWindow','ali'),null)
+  for(const bad of ['支付成功\n¥123.00','消息中心\n'+raw,'待付款\n'+raw,'输入支付密码\n'+raw,raw+'\n-14.90'])
+    assert.equal(screen(s,bad,'wxWindow','wx'),null)
+  assert.deepEqual([s.inbox,s.records],[[],[]])
+})
+const linkedShop=[
+  '账单详情','全部账单','清溪超市湖畔店','-40.47','交易成功','支付时间','2026-12-29 18:07:59',
+  '付款方式','花呗','商品说明','12345678901234567890123456','支付奖励','立即领取8积分',
+  '收单机构','示例支付公司','清算机构','示例清算','收款方全称','清溪超市公司','推荐服务',
+  '利息7.2折，立减25.12元','去分期','账单管理','账单分类','日用百货'
+].join('\n')
+test('detail header and list navigation can share one row, installment promotions are not discounts',()=>{
+  const s=fresh()
+  for(const title of ['账单详情\n全部账单','账单详情 全部账单','账单详情，全部账单，按钮','全部账单\n账单详情']){
+    const base=linkedShop.replace('账单详情\n全部账单',title)
+    for(const t of [base,base.replace('，立减','\n立减'),base.replace('推荐服务','已优惠 2.50元\n推荐服务')]){
+      for(const p of [screen(s,t),C.manualReceipt(s,t,'image',now,'ali')]){
+        assert.deepEqual([p.merchant,p.cents,p.note,p.type,p.date,p.time,p.discount],
+           ['清溪超市湖畔店',4047,'','out','2026-12-29','18:07',t.includes('已优惠')?250:0])
+      }
+    }
+  }
+  assert.deepEqual([s.inbox,s.records],[[],[]])
+})
+test('an approximate historical match opens duplicate review without writes, verified IDs stay blocked',()=>{
+  const s=fresh()
+  const first=screen(s,linkedShop)
+  s.records.push({...first,id:'confirmed',status:undefined})
+  const before=JSON.stringify(s)
+  const next=screen(s,linkedShop)
+  assert.deepEqual([next.review,next.picked,next.cents],[true,true,4047])
+  assert.equal(C.similar(s,next,now).id,'confirmed')
+  assert.equal(JSON.stringify(s),before)
+  const fixed=linkedShop+'\n交易单号 REALTEST1114444'
+  const withId=screen(fresh(),fixed)
+  assert.ok(withId.order)
+  s.records[0].order=withId.order
+  assert.equal(screen(s,fixed),null)
+  const second=screen(s,fixed.replace('REALTEST1114444','REALTEST1114555'))
+  assert.ok(second.review&&!second.picked)
+  assert.deepEqual([s.inbox.length,s.records.length],[0,1])
+})
 test('upgrading a working ledger leaves the optional floating action hidden and OCR choices intact',()=>{
   const s=fresh({wxOcr:true,aliOcr:true})
   assert.equal(s.auto.showQuick,false)

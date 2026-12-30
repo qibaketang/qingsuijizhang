@@ -69,8 +69,8 @@ try{
 }finally{$archive.Dispose()}
 # aapt on Windows accepts non-ASCII working directories with relative file arguments.
 $info=& "$bin\aapt.exe" dump badging 'app\build\outputs\apk\release\app-release.apk'
-if($LASTEXITCODE -or ($info -match 'application-debuggable') -or !($info -match "package: name='cn.qingsui.ledger' versionCode='15' versionName='1.1.13'")){throw 'Unexpected manifest or debuggable APK.'}
+if($LASTEXITCODE -or ($info -match 'application-debuggable') -or !($info -match "package: name='cn.qingsui.ledger' versionCode='16' versionName='1.1.14'")){throw 'Unexpected manifest or debuggable APK.'}
 $info | Where-Object {$_ -match '^package:|^sdkVersion:|^targetSdkVersion:|^native-code:'}
-$file=Join-Path $deliver '青穗记账-v1.1.13.apk'
+$file=Join-Path $deliver '青穗记账-v1.1.14.apk'
 Copy-Item -LiteralPath $apk -Destination $file -Force
 Write-Output ('APK SHA-256  ' + (Get-FileHash -LiteralPath $file).Hash)

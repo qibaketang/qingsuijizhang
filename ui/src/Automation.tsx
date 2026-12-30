@@ -130,9 +130,8 @@ export function Setup({name}:{name:string}){
   </Page>
   if(name==='accessibility')return <Page title="付款页辅助识别">
     <Hint click={()=>nav.go('preferences')}>{a.details?'单笔详情先核对，点「新增」才保存。':'已关闭详情核对。'}{a.direct?'明确的新付款会直接入账。':a.details?'付款成功页也会弹窗核对。':'付款结果会进入待确认。'}点这里更改付款偏好。</Hint>
-    <Card><SwitchRow label="读取付款结果页" sub="只处理已选应用的付款结果与单笔账单" on={a.access} change={v=>v?permission('access'):update({access:false,wxOcr:false,aliOcr:false})}/>
+    <Card><SwitchRow label="读取付款结果页" sub="只处理已选应用的付款结果与单笔账单" on={a.access} change={v=>v?permission('access'):update({access:false,wxOcr:false,wxBlankOcr:false,aliOcr:false})}/>
       <SwitchRow label="打开账单详情时弹出确认页" sub="关闭后不弹核对页，付款结果仍按偏好处理" on={a.details} change={details=>update({details})}/>
-      <SwitchRow label="显示「识别此账单」悬浮按钮" sub="默认隐藏。开启后，微信或支付宝未读到内容时可点按补识别，需开启对应的单次补识别" disabled={!a.details||android&&s.api<30} on={a.showQuick===true} change={showQuick=>update({showQuick})}/>
       <Row label="系统无障碍服务" aside={<StateTag on={s.access} label={s.access?'已授权':'去授权'}/>} onClick={()=>permission('access')}/>
       <Row label="辅助服务" aside={<StateTag on={s.screenConnected} label={s.screenConnected?'已连接':'未连接'}/>}/>
       <Row label="测试系统弹窗" sub={s.probeStatus||(!a.enabled?'请先启用自动记账':'使用示例测试真实弹窗，不写入账本')} onClick={()=>{try{native('testOverlay')}catch(e){problem(e)}}}/>
@@ -142,9 +141,13 @@ export function Setup({name}:{name:string}){
       <Row label="最近一次页面识别" sub={s.wxScreen||'本次运行暂未收到可识别的微信账单'}/>
       <Row label="最近一次微信通知" sub={!a.notifications||!s.connected?'点击检查通知使用权':s.wxNotification||'暂未收到微信支付通知，请允许微信显示通知详情'} onClick={()=>nav.go('notifications')}/>
       <SwitchRow label="微信单次补识别" sub={android&&s.api<30?'需要安卓 11 或更高版本':'已确认的付款或详情页缺少可读金额时，在本机补识别一次'} disabled={android&&s.api<30} on={a.wxOcr} change={async v=>{
-        if(v&&!await nav.ask('开启微信单次补识别？','仅在微信付款或详情页面缺少可读金额，或你点击「识别此账单」「识别当前账单」时取图一次。安卓 14 及以上读取微信窗口，安卓 11 至 13 读取当前屏幕。图片仅在手机内存中识别，不保存、不上传。受保护的页面可能无法读取。','同意开启'))return
-        update({wxOcr:v})
+        if(v&&!await nav.ask('开启微信单次补识别？','仅在微信付款或详情页面缺少可读金额，或你点击「识别当前账单」时取图一次。安卓 14 及以上读取微信窗口，安卓 11 至 13 读取当前屏幕。图片仅在手机内存中识别，不保存、不上传。受保护的页面可能无法读取。','同意开启'))return
+        update(v?{wxOcr:true}:{wxOcr:false,wxBlankOcr:false})
       }}/>
+      {android&&s.api>=34&&<SwitchRow label="微信无文字网页识别" sub={!a.wxOcr?'请先开启「微信单次补识别」':!a.details?'请先打开账单详情确认页':'微信网页未提供可读文字时，在本机取图一次。仅单笔详情弹窗核对'} disabled={!a.enabled||!a.access||!a.details||!a.apps.includes('wx')||!a.wxOcr} on={a.wxBlankOcr===true} change={async v=>{
+        if(v&&!await nav.ask('开启微信无文字网页识别？','有些微信账单和普通网页都不提供可读文字。进入这类页面时，青穗会读取一次当前微信窗口图，普通网页也可能被读取。图片只在本机内存中识别，不保存、不上传。仅判断为单笔详情才弹出确认页，不会直接入账。可随时在这里关闭。','同意开启'))return
+        update({wxBlankOcr:v})
+      }}/>}
       {s.api>=33&&<Row label="添加「识别当前账单」快捷开关" sub="遇到没有反应的详情页，下拉点一次即可核对" icon={ScanLine} onClick={()=>system('receiptTile')}/>}
       <Row label="体验详情弹窗" onClick={()=>nav.go('lab',{detail:true})}/>
     </Card>
@@ -152,12 +155,12 @@ export function Setup({name}:{name:string}){
       <Row label="支付宝" sub={!a.enabled?'请先开启自动记账':!a.apps.includes('ali')?'请在支持的应用中选择支付宝':!a.access||!s.screenConnected?'请开启付款页辅助服务':s.aliScreen||'暂未收到支付宝窗口事件'} onClick={()=>nav.go('apps')}/>
       <Row label="最近一次支付宝通知" sub={s.aliNotification||'暂未收到支付通知，点此检查权限'} onClick={()=>nav.go('notifications')}/>
       <SwitchRow label="支付宝单次补识别" sub="已确认的付款或详情页缺少可读金额时，在本机补识别一次" disabled={android&&s.api<30} on={!!a.aliOcr} change={async v=>{
-        if(v&&!await nav.ask('开启支付宝单次补识别？','仅在支付宝付款结果、详情页缺少金额或主动点击「识别此账单」「识别当前账单」时取图一次。安卓 14 及以上读取支付宝窗口，安卓 11 至 13 读取当前屏幕。本机识别，不保存、不上传。','同意开启'))return
+        if(v&&!await nav.ask('开启支付宝单次补识别？','仅在支付宝付款结果、详情页缺少金额或主动点击「识别当前账单」时取图一次。安卓 14 及以上读取支付宝窗口，安卓 11 至 13 读取当前屏幕。本机识别，不保存、不上传。','同意开启'))return
         update({aliOcr:v})
       }}/>
     </Card>
     <Card cls="article"><h2>没有自动弹窗时</h2><p>确认总开关已开启、对应应用已勾选、辅助服务已连接。若升级后仍无反应，请在系统无障碍设置里关闭青穗后重新开启。</p>
-      <p>下拉快捷设置，点编辑，添加「识别当前账单」。如果微信或支付宝没有提供任何文字，请先开启对应的单次补识别。隐藏悬浮按钮后，仍可在单笔详情主动使用这个快捷设置。只会弹出核对页，不会直接入账。</p>
+      <p>下拉快捷设置，点编辑，添加「识别当前账单」。如果微信或支付宝没有提供任何文字，请先开启对应的单次补识别。青穗不会自动显示侧边按钮，可在单笔详情主动使用这个快捷设置。只会弹出核对页，不会直接入账。</p>
       <p>受系统保护的页面可能无法取图。可以把可分享的付款截图发给青穗识别，或手动填写。</p></Card>
     <p className="footnote">这里只显示本次运行的时间和结果，不展示通知原文。可在系统无障碍设置中完整撤销权限。</p>
   </Page>

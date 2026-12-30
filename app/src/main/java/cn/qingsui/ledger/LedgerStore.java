@@ -87,7 +87,10 @@ final class LedgerStore {
         return key!=null&&active(channel)&&allowed.contains(key);
     }
     boolean details(){return active("access")&&opts.optBoolean("details",true);}
-    boolean quickEnabled(String pkg){return details()&&Boolean.TRUE.equals(opts.opt("showQuick"))&&imageAssist(pkg);}
+    boolean blankWechatAssist(String pkg){
+        return android.os.Build.VERSION.SDK_INT>=34&&details()&&"wx".equals(sourceId(pkg))&&
+            Boolean.TRUE.equals(opts.opt("wxBlankOcr"))&&imageAssist(pkg);
+    }
     boolean imageAssist(String pkg){
         String key=sourceId(pkg);
         return accepts(pkg,"access")&&(("wx".equals(key)&&opts.optBoolean("wxOcr"))||("ali".equals(key)&&opts.optBoolean("aliOcr")));

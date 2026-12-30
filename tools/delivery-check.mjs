@@ -25,8 +25,8 @@ try{
        count:document.images.length,overflow:document.documentElement.scrollWidth-innerWidth
     }))
     assert.equal(reading.unavailable,0)
-    assert.ok(reading.links.some(l=>path.basename(fileURLToPath(l))==='青穗记账-v1.1.13.apk'))
-    assert.ok((await page.locator('header').innerText()).includes('1.1.13'))
+    assert.ok(reading.links.some(l=>path.basename(fileURLToPath(l))==='青穗记账-v1.1.14.apk'))
+    assert.ok((await page.locator('header').innerText()).includes('1.1.14'))
     assert.equal(reading.count,name==='验证记录'?24:12)
     pictures+=reading.count
     assert.equal(reading.overflow,0)

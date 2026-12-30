@@ -150,6 +150,6 @@ export function Me(){
     {!android&&<Card><Row label={preview?'切换到本地账本':'切换到示例账本'} sub="两种模式各自保存，和手机数据独立" icon={RefreshCcw} onClick={switchPreview}/>
       {preview&&<Row label="重置示例" icon={Archive} onClick={async()=>{if(await nav.ask('重置示例账本','将清除在示例模式下所做的修改，保留本地账本。','重置',true))resetDemo()}}/>}
     </Card>}
-    <p className="signature">青穗记账 · 1.1.13</p>
+    <p className="signature">青穗记账 · 1.1.14</p>
   </main>
 }

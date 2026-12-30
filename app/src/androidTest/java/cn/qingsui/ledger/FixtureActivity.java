@@ -27,6 +27,8 @@ public class FixtureActivity extends Activity {
         switch(which){
             case 80:case 81:case 82:case 83:case 84:case 85:case 86:case 87:case 88:
             case 89:case 90:case 91:case 92:case 93:case 94:case 95:case 96:case 97:case 98:case 99:case 100:
+            case 101:case 102:case 103:case 104:case 105:case 106:case 107:
+            case 108:case 109:case 110:case 111:
                 contextCase(box,which);break;
             case 1:post("支付成功，支付金额：￥16.80\n商户名称：小满食堂\n交易单号：TEST202612250001");break;
             case 2:
@@ -215,6 +217,38 @@ public class FixtureActivity extends Activity {
     private void contextCase(LinearLayout box,int which){
         String suffix="R"+getIntent().getIntExtra("sequence",0);
         switch(which){
+            case 108:
+                rows(box,"景区服务","官方社群","获取攻略","游船票","点击购买","一日游","热门景点","首页","景区客服");
+                break;
+            case 109:
+                rows(box,"账单详情","全部账单","清溪超市湖畔店","-40.47","交易成功","支付时间","2026-12-29 18:07:59",
+                    "付款方式","花呗","商品说明","12345678901234567890123456","支付奖励","立即领取8积分",
+                    "收单机构","示例支付公司","清算机构","示例清算","收款方全称","清溪超市公司","推荐服务",
+                    "利息7.2折，立减25.12元","去分期","账单管理","账单分类","日用百货");
+                break;
+            case 110:
+                box.removeAllViews();
+                box.postDelayed(()->rows(box,"账单详情","全部账单"),300);
+                box.postDelayed(()->rows(box,"账单详情","全部账单","清溪超市湖畔店","-40.47","交易成功",
+                    "支付时间 2026-12-29 18:07:59","付款方式 花呗","商品说明 1234567890123456","推荐服务","利息7.2折，立减25.12元","去分期"),1350);
+                break;
+            case 111:
+                rows(box,"账单详情 全部账单","清溪超市湖畔店","-40.47","交易成功","支付时间 2026-12-29 18:07:59",
+                    "付款方式 花呗","推荐服务","利息7.2折，立减25.12元","去分期");
+                break;
+            case 101:
+                drawDetail(box,false);
+                setTitle("账单详情");
+                WindowManager.LayoutParams params=getWindow().getAttributes();
+                params.setTitle("账单详情");getWindow().setAttributes(params);
+                break;
+            case 102:case 105:case 106:case 107:
+                opaquePage(box,which);break;
+            case 103:
+                box.removeAllViews();
+                box.postDelayed(()->rows(box,"消息中心","查看账单详情","优惠专场","支付成功后可领取"),510);break;
+            case 104:
+                drawDetail(box,false);box.postDelayed(this::finish,450);break;
             case 80:
                 rows(box,"首页","最近交易","青禾奶茶店","−9.90","支付成功","查看更多");
                 churn(box);break;
@@ -282,6 +316,29 @@ public class FixtureActivity extends Activity {
             case 100:
                 rows(box,"订单详情","商家名称 晨曦文具","商品总额 35.00元","实付 29.80元","店铺优惠 3.20元","平台优惠 2.00元","支付时间 2026-12-22 13:40");break;
         }
+    }
+    private void opaquePage(LinearLayout box,int which){
+        box.removeAllViews();
+        View canvas=new View(this){
+            @Override protected void onDraw(Canvas c){
+                String[] text=switch(which){
+                    case 102 -> new String[]{"今日精选","每周读书计划","限时优惠 ￥9.90","点击查看详情"};
+                    case 105 -> new String[]{"账单","本月支出 -58.30","晨光面馆 -20.00","茶室 -38.30"};
+                    case 106 -> new String[]{"湖畔书店","-58.75","当前状态   支付成功","商品说明   图书",
+                        "支付时间   2026-12-18 14:12:16","支付方式   零钱","交易单号   TESTWX1114002"};
+                    default -> new String[]{"湖畔书店","-58.75","输入支付密码","付款方式   零钱","支付金额   58.75元"};
+                };
+                Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+                p.setColor(Color.BLACK);
+                for(int i=0;i<text.length;i++){
+                    p.setTextSize(i==1?50:35);
+                    c.drawText(text[i],42,94+120*i,p);
+                }
+            }
+        };
+        canvas.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.addView(canvas,new LinearLayout.LayoutParams(-1,1150));
+        box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
     private void churn(LinearLayout box){
         TextView ad=new TextView(this);box.addView(ad);

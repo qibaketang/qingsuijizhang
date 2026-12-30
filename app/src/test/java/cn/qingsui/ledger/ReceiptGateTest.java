@@ -6,6 +6,48 @@ import static org.junit.Assert.*;
 public final class ReceiptGateTest {
     private static final String WX="com.tencent.mm", ALI="com.eg.android.AlipayGphone";
     private final ReceiptGate g=new ReceiptGate();
+    @Test public void onlyOneEmptyWechatVisitCanBeUsed(){
+        open(WX,4,"service.MMWebViewUI",100);
+        assertTrue(g.emptyWechatPage(200));
+        g.consume("detail");
+        for(int i=0;i<100;i++){
+            g.signal(WX,4,"service.MMWebViewUI",i%2==0,false,"",1100+i*10);
+            assertFalse(g.emptyWechatPage(1100+i*10));
+        }
+        open(WX,5,"service.MMWebViewUI",3000);
+        assertTrue(g.emptyWechatPage(3300));
+        g.observedList();assertFalse(g.emptyWechatPage(3500));
+        open(WX,6,"service.MMWebViewUI",3800);
+        g.waitForResult(3900);assertFalse(g.emptyWechatPage(4600));
+        g.manual(WX,6,4600);assertFalse(g.emptyWechatPage(4700));
+        open(ALI,7,"service.XRiverActivity",5000);assertFalse(g.emptyWechatPage(5200));
+        open(WX,8,"service.WalletActivity",5600);assertFalse(g.emptyWechatPage(6000));
+    }
+    @Test public void emptyWechatWindowNeedsIndependentOcrProof(){
+        String s="泉溪茶室\n-21.35\n当前状态   支付成功\n支付金额   21.35元\n付款方式  零钱";
+        assertTrue(ReceiptGate.wechatWindowReceipt(s));
+        String imperfect="松月茶室\n-21.35\n当前状态 支付成功\n付欵方式 零钱";
+        assertTrue(ReceiptGate.wechatWindowReceipt(imperfect));
+        assertFalse(ReceiptGate.wechatWindowReceipt(imperfect.replace("零钱","优惠券")));
+        assertFalse(ReceiptGate.wechatWindowReceipt(imperfect.replace("当前状态","活动介绍")));
+        assertFalse(ReceiptGate.wechatWindowReceipt(imperfect.replace("-21.35","余额21.35")));
+        assertFalse(ReceiptGate.wechatWindowReceipt("消息中心\n"+imperfect));
+        assertTrue(ReceiptGate.wechatWindowReceipt("松月商店\n−12.50\n当前状态 支付成功\n商品说明 点心\n支付时间 2026年12月21日 17:36:51"));
+        assertTrue(ReceiptGate.wechatWindowReceipt("交易详情\n收款成功\n收款金额 26.00元\n交易时间 2026-12-25 16:52"));
+        assertTrue(ReceiptGate.wechatWindowReceipt("账单详情\n林间超市\n-31.20\n付款方式 零钱\n支付时间 2026-12-28 14:31"));
+        for(String row:new String[]{"","微信","支付成功\n￥89.00","微信支付\n支付成功后可领取\n100元券",
+               "全部账单\n青禾水果店\n-12.40\n-37.80","账单详情\n待付款\n支付金额 9.80元\n付款方式 零钱",
+               "微信文章\n支付成功\n¥19.90\n下一篇","交易记录\n"+s,"消息中心\n"+s,"如何查看账单详情\n"+s,
+               s+"\n输入支付密码",s+"\n验证码",s+"\n聊天记录",s+"\n-23.00",s+"\n支付失败",s+"\n去付款"})
+            assertFalse(row,ReceiptGate.wechatWindowReceipt(row));
+    }
+    @Test public void onlyExactWindowTitlesCanStandInForAnEmptyTree(){
+        assertEquals("账单详情",ReceiptGate.windowCue(" 账单详情 - 微信 "));
+        assertEquals("交易明细",ReceiptGate.windowCue("交易明细"));
+        assertEquals("全部账单",ReceiptGate.windowCue("全部账单"));
+        for(String text:new String[]{null,"","微信","支付成功","我的账单详情","查看账单详情","支付成功后可查看账单详情","任意网页"})
+            assertEquals("",ReceiptGate.windowCue(text));
+    }
     @Test public void footerCannotReopenDismissedSheetAndRealNavigationStillWorks(){
         open(ALI,14,"service.XRiverActivity",200);
         g.consume("detail");

@@ -9,6 +9,21 @@ public class RuleEngineTest {
     private RuleEngine engine;
     private String state;
     private long now=1798185600000L;
+    @Test public void optInWechatBrowserResultOnlyReturnsAnEditableProposal()throws Exception{
+        JSONObject data=new JSONObject(state);
+        JSONObject flags=data.getJSONObject("auto");
+        flags.put("wxOcr",true).put("direct",true).put("details",true).remove("wxBlankOcr");
+        String raw="泉溪茶室\n-21.35\n当前状态   支付成功\n支付金额   21.35元\n付款方式  零钱";
+        String ev=new JSONObject().put("app","wx").put("channel","screen").put("interactive",true)
+            .put("hint","wxWindow").put("text",raw).put("now",now).toString();
+        assertTrue(engine.process(data.toString(),ev).isEmpty());
+        flags.put("wxBlankOcr",true);
+        JSONObject response=new JSONObject(engine.process(data.toString(),ev));
+        assertFalse(response.has("state"));
+        assertEquals(2135,response.getJSONObject("review").getInt("cents"));
+        assertEquals("泉溪茶室",response.getJSONObject("review").getString("merchant"));
+        flags.put("wxOcr",false);assertTrue(engine.process(data.toString(),ev).isEmpty());
+    }
     private JSONObject interactive(String input,String hint)throws Exception{
         String answer=engine.process(state,new JSONObject().put("app","ali").put("channel","screen")
                 .put("interactive",true).put("hint",hint).put("text",input).put("now",now).toString());

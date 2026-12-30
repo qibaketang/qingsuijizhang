@@ -100,7 +100,7 @@ export function replace(data:DB,rev:number){
   if(rev!==cached.rev)throw Error('账本已更新，请重新核对后恢复')
   const state=validate(C.copy(data))
   C.upgrade(state)
-  state.auto.wxOcr=false;state.auto.aliOcr=false;state.auto.enabled=false;state.auto.watch=false;state.auto.access=false;state.auto.removeShot=false
+  state.auto.wxOcr=false;state.auto.wxBlankOcr=false;state.auto.aliOcr=false;state.auto.enabled=false;state.auto.watch=false;state.auto.access=false;state.auto.removeShot=false
   state.settings.reminder=false
   state.updated=Date.now()
   write({rev,state})

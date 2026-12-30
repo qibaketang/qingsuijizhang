@@ -121,6 +121,7 @@ def preview(n,source=ali):
         shell('input','tap',603,947)
         time.sleep(.7)
         snapshot(suffix+'-context-selected')
+    if n in (109,110,111):assert 'form_filled' in events and 'image_requested' not in events
     if n==91:assert 'form_merchant' in events
     if n in (21,97,98):assert 'form_filled' in events and events.count('image_requested')==1
     press_review()
@@ -140,9 +141,9 @@ def preference(name,on):
     host()
     tap('我的')
     tap('自动记账',True)
-    quick=name=='showQuick'
-    tap('付款页辅助识别' if quick else '偏好设置',True)
-    label='显示「识别此账单」悬浮按钮' if quick else '付款成功时直接入账'
+    assert name=='direct'
+    tap('偏好设置',True)
+    label='付款成功时直接入账'
     find(label,True)
     if bool(read()['auto'].get(name))!=on:
         tap(label,True)
@@ -152,19 +153,6 @@ def preference(name,on):
     home()
 
 def toggles():
-    try:
-        preference('showQuick',True)
-        with connected():
-            start=page(34,wx)
-            window(True,'识别此账单',wait=7)
-            assert not has() and 'image_requested' not in flags()[start:]
-            snapshot(suffix+'-optional-action')
-            shell('input','tap',655,1070)
-            window()
-            assert 'form_filled' in flags()[start:]
-            press_review()
-    finally:
-        preference('showQuick',False)
     with connected():
         quiet(34,wx)
     try:
@@ -172,7 +160,7 @@ def toggles():
         with connected():preview(87)
     finally:
         preference('direct',True)
-    print('PASS optional action on/off, direct payment off/on',flush=True)
+    print('PASS no floating action, direct payment off/on',flush=True)
 
 def missing_click():
     # A synchronously detached button can lose its click announcement.
@@ -247,8 +235,8 @@ if __name__=='__main__':
             for n in sys.argv[2:]:preview(int(n),wx if action=='wechat' else ali)
     else:
         assert read()['auto']['direct'] and not read()['auto'].get('showQuick')
-        negative=[80,81,82,83,34,35,85,92,96,26,42,17,64,65,66,67,70,75,76,77]
-        positive=[88,89,90,84,95,91,94,97,98,69,72,37,40,41,99,100]
+        negative=[80,81,82,83,34,35,85,92,96,26,42,17,64,65,66,67,70,75,76,77,108]
+        positive=[88,89,90,84,95,91,94,97,98,69,72,37,40,41,99,100,109,110,111]
         previous=[11,12,21,27,38,39]
         with connected():
             for case in negative:quiet(case)
@@ -260,5 +248,5 @@ if __name__=='__main__':
         assert enabled() in ('','null') and read()['auto']['direct'] and not read()['auto'].get('showQuick')
         data=dict(version=version,sha256=hashlib.sha256(apk.read_bytes()).hexdigest(),
             quiet=negative,review=positive,wx=previous,automatic=4721,confirmed=20300,
-            discount=500,initial=len(past),total=len(prices()),serviceRestored=True,optionalButton=True)
+            discount=500,initial=len(past),total=len(prices()),serviceRestored=True,noButton=True)
         report.write_text(json.dumps(data,indent=2),'utf8')

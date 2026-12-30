@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parent.parent
 dest=root/'交付'
 assets=root/'test-results'
 dest.mkdir(exist_ok=True)
-apk=dest/'青穗记账-v1.1.13.apk'
+apk=dest/'青穗记账-v1.1.14.apk'
 def digest(path):return sha256(path.read_bytes()).hexdigest()
 checksum=digest(apk)
 def report(name):
@@ -23,20 +23,25 @@ restored=report('restore-116')
 assert restored==dict(sha256=update['sha256'],records=update['retained'],books=2,linked=4,
                      amounts=[update['coupon'][0],update['refund'],update['manual'],update['picker']])
 assert report('signed-probe-116')==dict(sha256=update['sha256'],retained=update['retained'],closed=True,serviceRestored=True)
-latest=report('signed-order-1113')
-assert latest['sha256']==checksum and latest['version']=='1.1.13' and latest['updated']
+latest=report('signed-order-1114')
+assert latest['sha256']==checksum and latest['version']=='1.1.14' and latest['updated']
 assert latest['retained']==1210 and latest['monthTotal']==update['monthTotal'] and latest['sameInstall']
 assert latest['water']==2980 and latest['coupon']==[158569,2416] and latest['refund']==2658 and latest['duplicateCancelled']
-assert latest['previous']=='1.1.12' and latest['old']==digest(dest/'历史版本/1.1.12/青穗记账-v1.1.12.apk')
-assert report('signed-bookshop-1113')==dict(sha256=checksum,price=5875,discount=425,retained=1210,warning=True)
-assert report('signed-probe-1113')==dict(sha256=checksum,retained=1210,closed=True,serviceRestored=True)
-context=report('context-1113')
+assert latest['previous']=='1.1.13' and latest['old']==digest(dest/'历史版本/1.1.13/青穗记账-v1.1.13.apk')
+assert report('signed-bookshop-1114')==dict(sha256=checksum,price=5875,discount=425,retained=1210,warning=True)
+assert report('signed-probe-1114')==dict(sha256=checksum,retained=1210,closed=True,serviceRestored=True)
+context=report('context-1114')
 lab_apk=root/'.tooling/receipt-fixture-build/outputs/apk/debug/app-debug.apk'
 assert context['version']==latest['version'] and context['total']==context['initial']+2
 assert context['sha256']==digest(lab_apk)
-assert len(context['quiet'])==20 and len(context['review'])==16 and len(context['wx'])==6
+assert len(context['quiet'])==21 and len(context['review'])==19 and len(context['wx'])==6
 assert context['automatic']==4721 and context['confirmed']==20300 and context['discount']==500
-assert context['serviceRestored'] and context['optionalButton']
+assert context['serviceRestored'] and context['noButton']
+blank=report('blank-1114')
+assert blank['sha256']==context['sha256'] and blank['restored'] and blank['before']==blank['after']
+assert blank['reviewed']==[34,106] and blank['rejected']==[102,105,107]
+assert blank['disabled']==106 and blank['otherSource']==34 and 108 in context['quiet']
+assert all(n in context['review'] for n in [109,110,111])
 discount=report('discount-1111')
 assert discount['version']=='1.1.11' and discount['price']==5875 and discount['discount']==425
 assert discount['reopened']==discount['saved']==discount['cancelled']+1 and discount['blocked']==[75,76,77] and discount['manual']==79

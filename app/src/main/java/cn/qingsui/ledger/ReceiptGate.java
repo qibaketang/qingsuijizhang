@@ -33,7 +33,7 @@ final class ReceiptGate {
     private int window=-1,eventWindow=-1,remaining;
     private String route="";
     private boolean lateTitle,lateContent,detailWindow;
-    private boolean webTransition,walletWeb;
+    private boolean webTransition,walletWeb,emptyWechatEntry;
     private boolean consumed,manual;
     private int shownWindow=-1,shownKey;
     private String shownPackage="";
@@ -69,6 +69,8 @@ final class ReceiptGate {
                 (detailAction||walletWeb||activity.matches("(?i).*(?:WebView|Wallet|Bill|Detail|Record|PayUI).*"));
             route=payment?"checkout":detailAction?"detail":title;
             detailWindow=state&&title.equals("detail");
+            emptyWechatEntry=route.isEmpty()&&walletWeb&&(state&&(other||newClass)||fromList)&&
+                activity.matches("(?:.*\\.)?MMWebViewUI(?:\\$[\\w$]*)?");
             lateTitle=lateContent=false;
             webTransition=walletWeb||activity.matches("(?i).*(WebView|Wallet|Bill|Cashier|Pay|Trade|Browser|H5).*")||navigated;
             hint=payment||list?"":title.equals("detail")||following||DETAIL_CLASS.matcher(activity).find()?"detail":
@@ -103,6 +105,12 @@ final class ReceiptGate {
     boolean closed(){return consumed;}
     boolean hasCue(){return !hint.isEmpty();}
     boolean blankWebView(){return walletWeb&&!manual&&!consumed&&!hasCue();}
+    // Must be an actual entry into the wallet browser, not a content update.
+    // The source, Android version and the two independent opt-ins are checked
+    // by LedgerStore before the service is allowed to use this signal.
+    boolean emptyWechatPage(long now){
+        return emptyWechatEntry&&blankWebView()&&route.isEmpty()&&!paymentArmed(now)&&window>=0;
+    }
     boolean mayLoad(){return webTransition||hasCue();}
     void bindRoot(int actual){if(actual>=0)window=actual;}
     // A genuine list, observed during a bounded inspection, is also a way
@@ -123,6 +131,13 @@ final class ReceiptGate {
             SIGNED.matcher(cue).find()&&!DISCOUNT.matcher(cue).find()&&!list(cue);
     }
     static boolean title(String cue){return NAV_DETAIL.matcher(cue).matches()||NAV_RESULT.matcher(cue).matches()||listTitle(cue);}
+    // A window title is independent of the WebView's text tree. Match only
+    // exact navigation labels. Never forward a page's arbitrary title.
+    static String windowCue(CharSequence value){
+        if(value==null||value.length()>30)return "";
+        String s=value.toString().trim().replaceFirst("\\s*[-–·|]\\s*(微信|支付宝)$","").trim();
+        return NAV_DETAIL.matcher(s).matches()||listTitle(s)?s:"";
+    }
     static boolean checkout(String s){return CHECKOUT.matcher(s).find();}
     void waitForResult(long now){
         if(consumed||paymentArmed(now))return;
@@ -134,7 +149,7 @@ final class ReceiptGate {
     String pkg(){return pkg;}
     int window(){return window;}
     long token(){return epoch;}
-    void consume(){consumed=true;armedUntil=0;remaining=0;detailUntil=0;}
+    void consume(){consumed=true;armedUntil=0;remaining=0;detailUntil=0;emptyWechatEntry=false;}
     void consume(String scene){route=scene;consume();}
     void clear(){forgetProposal();detailWindow=walletWeb=false;pkg="";activity="";eventWindow=window=-1;hint=route="";epoch++;consume();}
     private static final Pattern PRIVATE=Pattern.compile("验证码|校验码|动态密码|输入密码|请输入密码|请输入短信|请输入银行卡|忘记密码|重置密码|卡安全码|支付密码|登录密码|交易密码|短信口令|银行卡密码");
@@ -254,6 +269,40 @@ final class ReceiptGate {
     static boolean settled(String text){
         return !hardStop(text)&&!ORDER_UNSETTLED.matcher(text).find()&&!UNSAFE_ACTION.matcher(text).find();
     }
+    // Opaque web pages have no trustworthy navigation title. The bitmap must
+    // independently identify one receipt. A payment slogan or a price alone
+    // cannot do that, and this route must never be treated as a new payment.
+    static boolean wechatWindowReceipt(String text){
+        if(text==null||text.isEmpty())return false;
+        String s=text.replaceAll("(?<=[\\u4e00-\\u9fff])[ \\t]+(?=[\\u4e00-\\u9fff])","");
+        if(!settled(s)||overview(s)||blocked(s)&&!linkedReceipt(s)||!amount(s))return false;
+        if(!imageRejection(s,linkedReceipt(s)).isEmpty())return false;
+        Matcher dates=PAYMENT_TIME.matcher(s);
+        if(dates.find()&&dates.find())return false;
+        Matcher titles=BILL_TITLE.matcher(s);
+        boolean title=titles.find();
+        if(title&&titles.find())return false;
+        String body=DISCOUNT.matcher(s).replaceAll(" ");
+        Matcher prices=PRICE_ROW.matcher(body);
+        if(prices.find()&&prices.find())return false;
+        boolean signed=SIGNED.matcher(body).find();
+        boolean explicit=PAID_VALUE.matcher(body).find();
+        boolean status=PAID_STATE.matcher(s).find()||s.contains("交易完成")||s.contains("已到账");
+        boolean dated=VALID_TIME.matcher(s).find(),id=VALID_ID.matcher(s).find();
+        boolean method=PAID_VIA.matcher(s).find(),item=PRODUCT.matcher(s).find()||PAID_PARTY.matcher(s).find();
+        boolean fields=s.contains("当前状态")||s.contains("交易状态");
+        boolean money=signed||explicit||title&&status&&PRICE_WITH_UNIT.matcher(s).find();
+        if(!money)return false;
+        if(status&&(fields||title)&&(method||dated||id||item))return true;
+        // OCR can lose a character in 付款方式. Only accept the surviving
+        // label and a wallet value alongside both a signed total and status.
+        if(signed&&status&&fields&&RECEIPT_STATUS_ROW.matcher(s).find()&&WALLET_METHOD.matcher(s).find())return true;
+        if(status&&(dated||id)&&(method||item))return true;
+        return signed&&(title||fields)&&dated&&(method||id);
+    }
+    private static final Pattern RECEIPT_STATUS_ROW=Pattern.compile("(?m)^(?:当前|交易)状态[\\s:：]*(?:支付成功|付款成功|交易成功|已支付|已付款|收款成功|已收款|已到账)[ \\t]*$");
+    private static final Pattern WALLET_METHOD=Pattern.compile("(?m)^[\\u4e00-\\u9fff]{0,2}方式[\\s:：]*(?:零钱(?:通)?|银行卡|储蓄卡|信用卡|亲属卡)[ \\t]*$");
+    private static final Pattern PRICE_WITH_UNIT=Pattern.compile("(?m)^[ \\t]*[￥¥][ \\t]*[\\d,，]+[.．]\\d{1,2}[ \\t]*元?[ \\t]*$");
     static boolean incompleteDetail(String text){
         return BILL_TITLE.matcher(text).find()&&VALID_ID.matcher(text).find()&&VALID_TIME.matcher(text).find()&&
             PAID_PARTY.matcher(text).find()&&PAID_STATE.matcher(text).find()&&settled(text)&&!overview(text)&&!blocked(text);
