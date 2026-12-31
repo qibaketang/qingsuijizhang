@@ -1,6 +1,9 @@
 package cn.qingsui.ledger;
 
 import java.util.regex.*;
+import java.util.EnumSet;
+import cn.qingsui.ledger.ReceiptDiagnostics.Signal;
+import cn.qingsui.ledger.ReceiptDiagnostics.Step;
 
 /**
  * A window transition or an explicit navigation arms a short inspection.
@@ -101,6 +104,11 @@ final class ReceiptGate {
     }
     boolean canCheck(long now){return !consumed&&remaining>0&&now<=deadline;}
     boolean startCheck(long now){if(!canCheck(now))return false;remaining--;return true;}
+    Step inactiveReason(long now){
+        if(consumed)return Step.CONSUMED;
+        if(deadline==0)return Step.NOT_ARMED;
+        return now>deadline?Step.EXPIRED:Step.LIMIT_REACHED;
+    }
     boolean isManual(){return manual;}
     boolean closed(){return consumed;}
     boolean hasCue(){return !hint.isEmpty();}
@@ -265,6 +273,23 @@ final class ReceiptGate {
     private static final Pattern PAID_PARTY=Pattern.compile("交易(?:对方|对象)|对方(?:户名|名称|商户)|(?:收款|付款)(?:方(?!式)|商户|商家|单位|人)|(?:商户|商家|店铺|卖家|门店)(?:全称|名称|信息|简称)|收款来自|付款给");
     private static final Pattern BODY_STATE=Pattern.compile("当前状态|交易状态|支付状态|付款状态|订单状态|已支付|已付款|已收款|已到账|已扣款|已还款|已退款|已完成|交易完成");
     private static final Pattern UNSAFE_ACTION=Pattern.compile("去付款|立即下单|提交订单|确认下单|请付款|请支付|待收款|等待对方收款|待到账|支付未成功|支付取消|交易未成功|付款未成功|预计到账|重新支付|立即购买|支付超时|支付失败|扣款失败|未到账");
+    // This read-only description never participates in the decision.
+    static void observe(ReceiptDiagnostics.Trace trace,int nodes,String text){
+        if(!trace.live())return;
+        try{trace.observe(nodes,signals(text));}
+        catch(RuntimeException ignored){} // Observation must not interrupt recognition.
+    }
+    static EnumSet<Signal> signals(String text){
+        EnumSet<Signal> flags=EnumSet.noneOf(Signal.class);
+        if(BILL_TITLE.matcher(text).find())flags.add(Signal.TITLE);
+        if(RECEIPT_STATE.matcher(text).find()||RESULT.matcher(text).find())flags.add(Signal.STATUS);
+        if(amount(text))flags.add(Signal.AMOUNT);
+        if(TIME_LABEL.matcher(text).find())flags.add(Signal.TIME);
+        if(ORDER_REF.matcher(text).find())flags.add(Signal.ORDER);
+        if(PAID_VIA.matcher(text).find())flags.add(Signal.METHOD);
+        if(list(text))flags.add(Signal.LIST);
+        return flags;
+    }
     static boolean overview(String text){return FEED.matcher(text).find()||PREVIEW.matcher(text).find();}
     static boolean settled(String text){
         return !hardStop(text)&&!ORDER_UNSETTLED.matcher(text).find()&&!UNSAFE_ACTION.matcher(text).find();

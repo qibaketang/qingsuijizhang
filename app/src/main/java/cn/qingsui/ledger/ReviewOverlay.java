@@ -11,6 +11,8 @@ import android.widget.*;
 import org.json.*;
 import java.io.IOException;
 import java.util.UUID;
+import cn.qingsui.ledger.ReceiptDiagnostics.Step;
+import cn.qingsui.ledger.ReceiptDiagnostics.Trace;
 
 import static cn.qingsui.ledger.MainActivity.json;
 
@@ -25,6 +27,7 @@ final class ReviewOverlay {
     private final String pkg;
     private final JSONObject proposal;
     private final boolean diagnostic;
+    private final Trace trace;
     private final String key=UUID.randomUUID().toString();
     private WebView web;
     private FrameLayout frame;
@@ -36,6 +39,7 @@ final class ReviewOverlay {
         app.main.removeCallbacks(timeout);
         if(loading!=null&&frame!=null)frame.removeView(loading);
         loading=null;
+        trace.mark(Step.READY);
         if(diagnostic)app.probeStatus("测试弹窗已加载");
         else app.statusFor(app.store.sourceId(pkg),true,"已打开详情确认页");
     }
@@ -44,13 +48,14 @@ final class ReviewOverlay {
     private final Runnable timeout=this::failed;
     void failed(){
         if(closed)return;
-        close();
+        close(Step.LOAD_FAILED);
         if(diagnostic)app.probeStatus("弹窗未加载，请检查系统辅助服务和 WebView");
         else app.offerReview(pkg,proposal);
         message(diagnostic?"系统弹窗测试未完成":"请回到青穗的自动记账页核对");
     }
     private final Runnable expire=this::close;
-    ReviewOverlay(ReceiptAccessibility service,String source,JSONObject review){
+    ReviewOverlay(ReceiptAccessibility service,String source,JSONObject review,Trace trace){
+        this.trace=trace;
         owner=service;app=Qingsui.of(service);pkg=source;proposal=review;
         diagnostic=source.equals(service.getPackageName())&&review.optBoolean("diagnostic");
         manager=service.getSystemService(WindowManager.class);
@@ -127,18 +132,20 @@ final class ReviewOverlay {
     boolean showing(){return !closed&&ticket==null&&frame!=null&&frame.getVisibility()==View.VISIBLE;}
     boolean allowed(){return !closed&&(diagnostic||app.store.accepts(pkg,"access"))&&app.store.details();}
     boolean testWindow(){return diagnostic;}
-    void close(){
+    void close(){close(Step.CLOSED);}
+    private void close(Step outcome){
         if(closed)return;
         closed=true;loading=null;
         app.main.removeCallbacks(timeout);app.main.removeCallbacks(expire);
         if(web!=null){
             if(frame!=null){
-                try{manager.removeViewImmediate(frame);}catch(RuntimeException ignored){}
+                try{manager.removeViewImmediate(frame);}catch(RuntimeException ignored){outcome=Step.CLOSE_FAILED;}
                 frame.removeView(web);frame=null;
             }
             web.removeJavascriptInterface("ReviewHost");
             web.destroy();web=null;
         }
+        trace.mark(outcome);
         owner.dismissed(this);
     }
     private void message(String text){Toast.makeText(owner,text,Toast.LENGTH_SHORT).show();}
@@ -171,8 +178,9 @@ final class ReviewOverlay {
                 switch(op){
                     case "closeReview":
                         boolean saved=!diagnostic&&args.optBoolean("saved");
+                        trace.mark(saved?Step.SAVE_REQUEST:Step.CLOSE_REQUEST);
                         app.main.post(()->{
-                            close();
+                            close(saved?Step.SAVED:Step.CANCELLED);
                             if(diagnostic)app.probeStatus("测试成功，已关闭示例，未写入账本");
                             else app.statusFor(app.store.sourceId(pkg),true,saved?"已确认入账":"已关闭核对页，未新增账单");
                             if(saved)message("已添加到账本");

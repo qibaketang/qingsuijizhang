@@ -8,8 +8,8 @@ New-Item -ItemType Directory -Path $target -Force | Out-Null
 $cp=($libs+@($target))-join ';'
 Push-Location "$Root\app"
 try{
-    & "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -cp $cp -d $target src/main/java/cn/qingsui/ledger/RuleEngine.java src/main/java/cn/qingsui/ledger/ReceiptGate.java src/test/java/cn/qingsui/ledger/RuleEngineTest.java src/test/java/cn/qingsui/ledger/ReceiptGateTest.java
+    & "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -cp $cp -d $target src/main/java/cn/qingsui/ledger/RuleEngine.java src/main/java/cn/qingsui/ledger/ReceiptGate.java src/main/java/cn/qingsui/ledger/ReceiptDiagnostics.java src/test/java/cn/qingsui/ledger/ReceiptDiagnosticsTest.java src/test/java/cn/qingsui/ledger/RuleEngineTest.java src/test/java/cn/qingsui/ledger/ReceiptGateTest.java
     if($LASTEXITCODE -ne 0){throw "Compile failed"}
-    & "$env:JAVA_HOME\bin\java.exe" -cp $cp org.junit.runner.JUnitCore cn.qingsui.ledger.RuleEngineTest cn.qingsui.ledger.ReceiptGateTest
+    & "$env:JAVA_HOME\bin\java.exe" -cp $cp org.junit.runner.JUnitCore cn.qingsui.ledger.RuleEngineTest cn.qingsui.ledger.ReceiptGateTest cn.qingsui.ledger.ReceiptDiagnosticsTest
     if($LASTEXITCODE -ne 0){throw "Unit tests failed"}
 } finally {Pop-Location}

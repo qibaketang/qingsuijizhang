@@ -1,5 +1,9 @@
 package cn.qingsui.ledger;
 
+import cn.qingsui.ledger.ReceiptDiagnostics.Step;
+import cn.qingsui.ledger.ReceiptDiagnostics.Trace;
+import cn.qingsui.ledger.ReceiptDiagnostics.Entry;
+
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.*;
@@ -116,7 +120,7 @@ public final class MainActivity extends Activity {
                 app.receiptImages.execute(()->{
                     if(request!=shareSequence)return;
                     try{
-                        String text=ReceiptOcr.read(this,uri);
+                        String text=readReceipt(uri,Entry.SHARE);
                         runOnUiThread(()->{
                             if(request==shareSequence&&app.store.allowImage())
                                 send(json("type","open","page","share","image",true,"text",text));
@@ -275,7 +279,7 @@ public final class MainActivity extends Activity {
                     ok(t,true);
                 }else if(code==OCR){
                     if(!app.store.allowImage())throw new IOException("截图识别已关闭");
-                    ok(t,ReceiptOcr.read(this,uri));
+                    ok(t,readReceipt(uri,Entry.IMAGE));
                 }else if(code==OPEN_DOC){
                     try(InputStream stream=getContentResolver().openInputStream(uri)){
                         byte[] content=LedgerStore.readBounded(stream,32*1024*1024);
@@ -285,6 +289,30 @@ public final class MainActivity extends Activity {
             }catch(Exception ex){reject(t,error(ex));}
             catch(OutOfMemoryError ex){reject(t,code==OCR?"图片过大，请裁剪到单笔账单后重试":"文件过大，请尝试较小的文件");}
         });
+    }
+    private JSONObject receiptDiagnostics(String action)throws Exception{
+        if(!"read".equals(action)){
+            if(!resumed)throw new IOException("请在青穗前台操作");
+            switch(action){
+                case "start":app.diagnostics.start();break;
+                case "stop":app.diagnostics.stop();break;
+                case "clear":app.diagnostics.clear();break;
+                default:throw new IOException("未知的诊断操作");
+            }
+            app.flushDiagnostics();
+        }
+        return app.diagnostics.report(ReceiptAccessibility.connected,PaymentNotifications.connected)
+            .put("screenEnabled",app.store.active("access")).put("notificationEnabled",app.store.active("notifications"))
+            .put("detailsEnabled",app.store.details())
+            .put("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName);
+    }
+    private String readReceipt(Uri uri,Entry entry)throws Exception{
+        Trace trace=app.diagnostics.begin(ReceiptDiagnostics.Source.LOCAL,entry);
+        try{
+            String text=ReceiptOcr.read(this,uri);
+            trace.mark(text.isEmpty()?Step.OCR_EMPTY:Step.OCR_OK);
+            return text;
+        }catch(Exception|OutOfMemoryError ex){trace.mark(Step.IMAGE_FAIL);throw ex;}
     }
     private final class Bridge {
         @JavascriptInterface public String call(String op,String serialized){
@@ -300,6 +328,11 @@ public final class MainActivity extends Activity {
                         runOnUiThread(()->{ready=true;Intent event=pending;pending=null;signal("resume");receive(event);});
                         break;
                     case "status":value=status();break;
+                    case "receiptDiagnostics":value=receiptDiagnostics(args.optString("action","read"));break;
+                    case "receiptFormDiagnostic":
+                        if(resumed&&app.diagnostics.active())app.diagnostics.form(args.optBoolean("priced"),
+                            args.optBoolean("merchant"),args.optBoolean("time"),args.optBoolean("discount"),args.optBoolean("choices"));
+                        break;
                     case "testOverlay":
                         if(!resumed||!ReceiptAccessibility.connected||!app.store.details())throw new IOException("请开启自动记账、读取付款结果页和详情确认，并连接系统辅助服务");
                         app.probeStatus("正在测试系统弹窗");

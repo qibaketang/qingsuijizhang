@@ -1,5 +1,8 @@
 package cn.qingsui.ledger;
 
+import cn.qingsui.ledger.ReceiptDiagnostics.Step;
+import cn.qingsui.ledger.ReceiptDiagnostics.Trace;
+
 import android.content.*;
 import android.database.*;
 import android.net.Uri;
@@ -113,17 +116,20 @@ final class ScreenshotFolder {
         for(Shot shot:shots){
             if(!app.store.watching()||!saved.equals(app.settings.getString("tree","")))return;
             if(scanned>=12&&shot.time>persisted)break;
+            Trace trace=app.diagnostics.begin(ReceiptDiagnostics.Source.LOCAL,ReceiptDiagnostics.Entry.FOLDER);
             try{
                 String output=ReceiptOcr.read(app,shot.uri);
-                if(!app.store.watching()||!saved.equals(app.settings.getString("tree","")))return;
+                trace.mark(output.isEmpty()?Step.OCR_EMPTY:Step.OCR_OK);
+                if(!app.store.watching()||!saved.equals(app.settings.getString("tree",""))){trace.mark(Step.DISABLED);return;}
                 JSONObject p=app.ingest("",output,"folder",shot.time);
+                trace.mark(p==null?Step.SKIPPED:"booked".equals(p.optString("status"))?Step.BOOKED:Step.PENDING);
                 if(p!=null&&"booked".equals(p.optString("status"))&&app.store.removeScreenshot()
                         &&(shot.flags&FLAG_SUPPORTS_DELETE)!=0
                         &&(app.settings.getInt("treeFlags",0)&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0
                         &&saved.equals(app.settings.getString("tree",""))){
                     try{DocumentsContract.deleteDocument(cr,shot.uri);}catch(Exception ex){app.report("已入账，原截图未能删除",ex);}
                 }
-            }catch(Exception ex){app.report("有图片未识别，请手动核对",ex);}
+            }catch(Exception ex){trace.mark(Step.ERROR);app.report("有图片未识别，请手动核对",ex);}
             persisted=shot.time;scanned++;
         }
         if(saved.equals(app.settings.getString("tree","")))app.settings.edit().putLong("scanAfter",persisted).putLong("watchAt",now).apply();

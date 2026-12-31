@@ -1,6 +1,8 @@
 package cn.qingsui.ledger;
 
 import android.app.*;
+import cn.qingsui.ledger.ReceiptDiagnostics.Step;
+import cn.qingsui.ledger.ReceiptDiagnostics.Trace;
 import android.app.job.*;
 import android.content.*;
 import android.os.*;
@@ -25,6 +27,27 @@ public final class Qingsui extends Application {
     ScreenshotFolder folder;
     WebDav dav;
     SharedPreferences settings;
+    ReceiptDiagnostics diagnostics;
+    private SharedPreferences diagnosticPrefs;
+    private final Object traceLock=new Object();
+    void flushDiagnostics(){
+        synchronized(traceLock){
+            try{
+                JSONObject data=diagnostics.history();
+                SharedPreferences.Editor editor=diagnosticPrefs.edit();
+                if(data.optString("started").isEmpty())editor.remove("recent");
+                else editor.putString("recent",data.toString());
+                editor.apply();
+            }catch(Exception ignored){} // Diagnostic storage must not interrupt recording.
+        }
+    }
+    private final AtomicBoolean traceQueued=new AtomicBoolean();
+    private void scheduleTraceSave(){
+        if(traceQueued.compareAndSet(false,true))main.postDelayed(()->{
+            traceQueued.set(false);
+            io.execute(this::flushDiagnostics);
+        },350);
+    }
     volatile String issue="",wxScreen="",wxNotification="",aliScreen="",aliNotification="",probeStatus="";
     private static final int REVIEW_ID=5913;
     private JSONObject waiting;
@@ -88,6 +111,9 @@ public final class Qingsui extends Application {
     @Override public void onCreate(){
         super.onCreate();
         settings=getSharedPreferences("device",MODE_PRIVATE);
+        diagnostics=new ReceiptDiagnostics(SystemClock::elapsedRealtime,this::scheduleTraceSave);
+        diagnosticPrefs=getSharedPreferences("receipt_diagnostics",MODE_PRIVATE);
+        diagnostics.restore(diagnosticPrefs.getString("recent",""));
         store=new LedgerStore(this);
         folder=new ScreenshotFolder(this);
         dav=new WebDav(this);
@@ -125,26 +151,37 @@ public final class Qingsui extends Application {
         if(visible!=null)visible.signal("state");
         main.post(ReceiptAccessibility::notifyChange);
     }
-    void accept(String pkg,String text,String channel,long now,String hint,String ref,long visit){
-        if(text==null||text.trim().isEmpty())return;
+    void accept(String pkg,String text,String channel,long now,String hint,String ref,long visit,Trace trace){
+        if(text==null||text.trim().isEmpty()){trace.mark(Step.EMPTY);return;}
+        trace.mark(Step.INPUT);
         worker.execute(()->{
             boolean screen=channel.equals("screen");
-            if(!store.accepts(pkg,screen?"access":"notifications"))return;
+            if(!store.accepts(pkg,screen?"access":"notifications")){trace.mark(Step.DISABLED);return;}
             String source=store.sourceId(pkg);
             try{
                 JSONObject e=new JSONObject().put("app",source).put("channel",channel).put("text",text)
                     .put("now",now).put("hint",hint).put("ref",ref).put("feedback",screen).put("diagnostics",true)
                     .put("interactive",screen&&store.details());
+                if(trace.live())e.put("trace",true);
                 JSONObject packet=store.process(e);
+                if(packet!=null&&packet.has("match")){
+                    trace.mark(switch(packet.optString("match")){
+                        case "id" -> Step.MATCH_ID;
+                        case "event" -> Step.MATCH_EVENT;
+                        default -> Step.MATCH_SIMILAR;
+                    });
+                }
                 if(packet==null||packet.has("skip")){
                     String why=packet==null?"unreadable":packet.optString("skip");
+                    trace.mark(Step.skip(why));
                     if(screen&&"unreadable".equals(why)){
                         android.util.Log.i("QingsuiCheck","unreadable");
-                        main.post(()->ReceiptAccessibility.incomplete(this,pkg,visit,hint));
+                        main.post(()->ReceiptAccessibility.incomplete(this,pkg,visit,hint,trace));
                     }else statusFor(source,screen,skipped(why));
                     return;
                 }
                 if(packet.optBoolean("known")){
+                    trace.mark(Step.KNOWN);
                     if(screen)android.util.Log.i("QingsuiCheck","known_receipt");
                     statusFor(source,screen,"该笔账单已入账，已跳过");
                     main.post(()->ReceiptAccessibility.known(pkg,visit));
@@ -159,14 +196,16 @@ public final class Qingsui extends Application {
                         android.util.Log.i("QingsuiCheck",priced?(named?"form_filled":"form_price"):
                             review.has("choices")?"form_choices":named?"form_merchant":"form_unfilled");
                     }
-                    main.post(()->ReceiptAccessibility.present(this,pkg,visit,review));
+                    trace.mark(review.optLong("cents")>0?Step.REVIEW:review.has("choices")?Step.CHOICES:Step.MISSING);
+                    main.post(()->ReceiptAccessibility.present(this,pkg,visit,review,trace));
                     return;
                 }
                 JSONObject p=afterIngest(packet);
+                trace.mark(p==null?Step.PARSE_FAILED:"booked".equals(p.optString("status"))?Step.BOOKED:Step.PENDING);
                 if(screen&&p!=null&&"booked".equals(p.optString("status")))
                     main.post(()->ReceiptAccessibility.booked(pkg,visit,p));
                 if(p!=null)statusFor(source,screen,"booked".equals(p.optString("status"))?"已入账":"已放入待确认");
-            }catch(Exception ex){report("付款识别未完成，请检查可用空间或手动补记",ex);statusFor(source,screen,issue);}
+            }catch(Exception ex){trace.mark(Step.ERROR);report("付款识别未完成，请检查可用空间或手动补记",ex);statusFor(source,screen,issue);}
         });
     }
     void report(String message,Exception ex){

@@ -10,7 +10,7 @@
     "test:layout": "node tools/layout.mjs && node tools/home-checks.mjs",
     "test:charts": "node tools/chart-checks.mjs",
     "test:files": "node tools/compat.mjs",
-    "test:review": "node tools/review-checks.mjs && node tools/screenshot-checks.mjs && node tools/legacy-checks.mjs",
+    "test:review": "node tools/review-checks.mjs && node tools/screenshot-checks.mjs && node tools/legacy-checks.mjs && node tools/diagnostics-checks.mjs",
     "check": "npm run typecheck && npm run build && npm test && npm run test:ui && npm run test:layout && npm run test:charts && npm run test:files && npm run test:review"
   },
   "dependencies": {

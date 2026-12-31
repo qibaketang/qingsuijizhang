@@ -14,6 +14,7 @@ import {AutoPage,AppSources,Preferences,InboxPage,Lab,Setup,Smart} from './Autom
 import {Backup,CloudPage,ImportExport} from './Data'
 import {About,PlusPage,Profile,SettingsPage,Split,Tools} from './Settings'
 import licenses from '../assets/licenses.txt'
+import {ReceiptDiagnosticsPage} from './ReceiptDiagnostics'
 import './style.css'
 import './components.css'
 
@@ -49,6 +50,7 @@ function Content({route}:{route:Route}){
     case 'plans':return <Plans/>
     case 'planHistory':return <Page title="周期记账记录"><BillList rows={rowsFor(db).filter(r=>r.planId===p.id)}/></Page>
     case 'auto':return <AutoPage/>
+    case 'receiptDiagnostics':return <ReceiptDiagnosticsPage/>
     case 'notifications':case 'accessibility':case 'stable':case 'guide':return <Setup name={name}/>
     case 'preferences':return <Preferences/>
     case 'apps':return <AppSources/>

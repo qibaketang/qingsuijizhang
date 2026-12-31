@@ -892,6 +892,12 @@ var LedgerCore = (function () {
       p.cents=0;p.discount=0;p.reason="有多个金额，请点选本笔实际金额";
     }else if(p.choices)delete p.choices;
     var dup=similar(db,p,now);
+    // Only describe an already selected match. No identities leave the engine.
+    if(dup&&event&&event.trace===true){
+      event.match=p.app&&p.app===dup.app&&p.order&&dup.order&&
+        (p.order===dup.order||p.order===dup.shopOrder||p.shopOrder&&p.shopOrder===dup.order)?"id":
+        p.eventRef&&p.eventRef===dup.eventRef?"event":"similar";
+    }
     p.id=id("i"); p.at=now; p.record=""; p.status="pending";
     // A detail is an in-memory, editable proposal. Neither opening nor closing it writes anything.
     var checkPayment=active&&event.hint==="result"&&(!db.auto.direct||p.reason||p.type==="move");
@@ -1001,13 +1007,14 @@ var LedgerCore = (function () {
   }
   function processJSON(state,event) {
     var db=JSON.parse(state), e=JSON.parse(event), p=null,n=0;
+    delete e.match;
     upgrade(db);
     if(e.channel==="plan") n=runPlans(db,e.now);
     else p=ingest(db,e.text,e.app,e.channel,e.now,false,e);
-    if(e.known)return JSON.stringify({known:true});
-    if(e.skip)return JSON.stringify({skip:e.skip});
-    if(p&&p.review)return JSON.stringify({review:p});
-    return p||n?JSON.stringify({state:db,candidate:p,count:n}):"";
+    var packet=e.known?{known:true}:e.skip?{skip:e.skip}:p&&p.review?{review:p}:
+      p||n?{state:db,candidate:p,count:n}:null;
+    if(packet&&e.trace===true&&e.match)packet.match=e.match;
+    return packet?JSON.stringify(packet):"";
   }
   return {apps:APPS,upgrade:upgrade,similar:similar,scene:scene,orderRef:hash,id:id,initial:initial,copy:copy,find:find,byApp:byApp,date:dateStr,time:timeStr,validDate:validDate,noon:noon,plusDays:plusDays,nextDate:nextDate,
     cents:cents,parse:parse,classify:classify,draft:draft,manualReceipt:manualReceipt,toRecord:toRecord,ingest:ingest,runPlans:runPlans,total:total,positions:positions,accountBalances:accountBalances,processJSON:processJSON};

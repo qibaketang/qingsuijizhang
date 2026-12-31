@@ -1,6 +1,6 @@
 import {findPairs} from './DuplicateCheck'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
-import {Bell,BookOpen,ChevronRight,Camera,Check,CheckCheck,CheckCircle2,CircleAlert,Clock,FileSearch,FileText,FolderOpen,ImagePlus,Inbox,Info,Keyboard,Mic,MonitorSmartphone,Plus,Power,ReceiptText,ScanLine,ScanText,Settings,Settings2,ShieldCheck,Smartphone,Trash2,WandSparkles,X} from 'lucide-react'
+import {Activity,Bell,BookOpen,ChevronRight,Camera,Check,CheckCheck,CheckCircle2,CircleAlert,Clock,FileSearch,FileText,FolderOpen,ImagePlus,Inbox,Info,Keyboard,Mic,MonitorSmartphone,Plus,Power,ReceiptText,ScanLine,ScanText,Settings,Settings2,ShieldCheck,Smartphone,Trash2,WandSparkles,X} from 'lucide-react'
 import {C,Auto,Bill,book,Candidate,DB,inBook,money,raw,saveBill,upsert,typeName} from './domain'
 import {android,bus,change,current,native,problem,request,status,system,toast,useDB} from './platform'
 import {AccountSelect,Card,CatIcon,DeleteButton,Empty,Field,Hint,IconButton,Money,MoneyInput,More,Page,Primary,Row,Save,SearchField,Seg,SwitchRow,TimeStamp,Toggle,useNav} from './ui'
@@ -61,7 +61,9 @@ export function AutoPage(){
         <SwitchRow label="识别后自动删除截图" sub="仅删除授权目录中已自动入账的原图" on={a.removeShot} disabled={!a.watch} change={removeShot}/>
       </>}
     </Card>
-    <Card><Row icon={ScanText} label="测试识别规则" sub="输入样例，查看提取的金额与分类" onClick={()=>nav.go('lab')}/></Card>
+    <Card><Row icon={ScanText} label="测试识别规则" sub="输入样例，查看提取的金额与分类" onClick={()=>nav.go('lab')}/>
+      {android&&<Row icon={Activity} label="识别诊断" sub="查看漏识别、判重和弹窗的处理步骤" onClick={()=>nav.go('receiptDiagnostics')}/>}
+    </Card>
     {s.issue&&<Hint tone="gold">{s.issue}</Hint>}
     <p className="footnote">关闭总开关会停止后台采集。也可以在系统设置中分别撤销通知使用权、辅助服务和目录访问。</p>
   </Page>
@@ -308,6 +310,10 @@ export function Smart({p}:{p:any}){
       // A tap opens the editor directly. No filter, inbox write or second parse in between.
       if(result)nav.go('edit',{proposal:result,receiptText:text,depth:2})
       else nav.go('edit',{draft:{source:mode==='image'?'截图':'分享'},receiptText:text,missingReceipt:true,depth:2})
+      if(android)try{
+        native('receiptFormDiagnostic',{priced:!!result?.cents,merchant:!!result?.merchant,
+          time:!!result?.clocked,discount:!!result?.discount,choices:!!result?.choices?.length})
+      }catch{/* A diagnostic failure cannot block the editor. */}
       return
     }
     if(result)nav.go('edit',{draft:C.toRecord(result),depth:2})
