@@ -67,14 +67,17 @@ test('shop discount is recorded once, not subtracted twice',()=>{
   A.equal(r.cents,399);A.equal(r.discount,200);A.equal(r.category,'购物消费-日常家居')
   A.deepEqual(C.total(s.records),{income:0,expense:399,balance:-399,discount:200})
 })
-test('duplicate across channels and different providers does not double count',()=>{
+test('matching orders stay silent, a different provider without a merchant needs confirmation',()=>{
   const s=fresh()
   const m='支付成功 ￥16.80\n商户名称：小满食堂\n交易单号 TEST202612250001'
   A.equal(capture(s,m).status,'booked')
   A.equal(capture(s,m,'ali','notification',2000),null)
   A.equal(capture(s,m,'ali','screen',3000),null)
-  A.equal(capture(s,'支付成功 实付16.80元','mt','screen',6000),null)
   A.equal(s.inbox.length,1)
+  const next=capture(s,'支付成功 实付16.80元','mt','screen',6000)
+  A.equal(next.status,'pending')
+  A.match(next.reason,/疑似重复/)
+  A.deepEqual(s.inbox.map(p=>p.status),['booked','pending'])
   A.equal(s.records.length,1)
 })
 test('distinct order IDs with equal amounts remain independent',()=>{
@@ -148,4 +151,167 @@ test('payments are distinct from rebates, transfers and promotional offers',()=>
   A.equal(parse('信用卡还款\n还款成功\n金额 999.00元').type,'move')
   A.equal(parse('微信支付\n微信支付凭证\n¥28.60\n向美味面馆付款','wx').reason,'')
   A.equal(parse('微信红包\n你领取了张三的红包 8.88元\n已存入零钱','wx').type,'in')
+})
+
+// A2 uses the same virtual payments and routes as the historical B1 replay.
+const now=new Date(2026,11,30,12,3,12).getTime()
+const pay='支付成功\n交易对方 青禾茶店\n实付金额 21.50元'
+const other=pay.replace('青禾茶店','松溪书屋')
+function payment(db,{app='ali',channel='screen',text=pay,seconds=0,ref=''}={}){
+  const screen=channel==='screen'
+  const event={hint:screen?'result':'',interactive:screen,feedback:screen,diagnostics:true,trace:true,ref}
+  const p=C.ingest(db,text,app,channel,now+seconds*1000,false,event)
+  return {p,event}
+}
+const wx={app:'wx'},notification={channel:'notification'}
+for(const [label,from,to,mode] of [
+  ['ali S>S',{},{}],['wx S>S',wx,wx],['ali N>N',notification,notification],
+  ['ali S>wx S',{},wx],['ali S>N',{},notification],['ali N>S',notification,{}],
+  ['legacy only',{},{},'legacy'],['channel restored',{},{},'restore'],
+  ['restored cross-app',{},wx,'restore'],['restored cross-channel',{},notification,'restore']
+]){
+  test('R02 different merchants both book: '+label,()=>{
+    for(const seconds of [20,149,150,151]){
+      const db=fresh()
+      const first=payment(db,from).p
+      A.deepEqual([first.status,first.merchant,first.order,first.cents],['booked','青禾茶店','',2150])
+      A.deepEqual([db.records.length,db.inbox.length,db.auto.dedup],[1,1,150])
+      if(mode==='legacy'){db.inbox=[];delete db.records[0].channel}
+      if(mode==='restore')db.records[0].channel=first.channel
+      const second={...to,seconds,text:other}
+      const probe=payment(fresh(),second).p
+      A.equal(C.similar(db,probe,probe.at),null)
+      const {p,event}=payment(db,second)
+      A.equal(p?.status,'booked',seconds+'s '+event.skip)
+      A.deepEqual([p.type,p.merchant,p.order,p.cents,p.discount],['out','松溪书屋','',2150,0])
+      A.equal(event.match,undefined)
+      A.deepEqual([db.records.length,db.inbox.filter(i=>i.status==='pending').length,db.inbox.length],
+        [2,0,mode==='legacy'?1:2])
+      A.deepEqual([db.records[1].channel,db.records[1].app],[p.channel,p.app])
+    }
+  })
+}
+test('A2 definite matches survive inbox cleanup and report only the selected evidence',()=>{
+  const id='\n交易单号 B1DEMO0001',shop='\n商户单号 SHOP012223344'
+  for(const [first,next,code] of [
+    [{text:pay+id},{text:other+id,...notification,seconds:900},'id'],
+    [{text:pay+id+shop},{text:other+shop,seconds:900},'id'],
+    [{text:pay+shop},{text:other+id+shop,seconds:900},'id'],
+    [{ref:'demo-ref'},{ref:'demo-ref',text:other,...wx,seconds:900},'event'],
+    [{},{seconds:150},'similar']
+  ]){
+    const db=fresh()
+    A.equal(payment(db,first).p.status,'booked')
+    db.inbox=[]
+    const {p,event}=payment(db,next)
+    A.deepEqual([p,event.skip,event.match],[null,'duplicate',code])
+    A.deepEqual([db.records.length,db.inbox.length],[1,0])
+  }
+})
+test('A2 uncertain payments stay visible in the inbox with a reason, including same-minute matches',()=>{
+  for(const [first,next,missing] of [
+    [{},notification],[notification,{}],[{},wx],[{},{},'channel'],[{},{},'app'],
+    [{},{},'merchant'],[{text:'支付成功 21.50元'},{}],[{},{text:'支付成功 21.50元'}],
+    [{text:'支付成功 21.50元'},{text:'支付成功 21.50元'}]
+  ]){
+    const db=fresh()
+    A.equal(payment(db,first).p.status,'booked')
+    if(missing){db.inbox=[];delete db.records[0][missing]}
+    const before=JSON.stringify(db.records)
+    const {p,event}=payment(db,{...next,seconds:20})
+    A.deepEqual([p?.status,p?.review,event.skip,event.match],['pending',undefined,undefined,'similar'])
+    A.match(p.reason,/疑似重复/)
+    A.deepEqual(db.inbox.filter(i=>i.status==='pending'),[p])
+    A.equal(JSON.stringify(db.records),before)
+  }
+})
+test('A2 stronger evidence in records wins over a recent ambiguous inbox match',()=>{
+  const db=fresh()
+  const text=pay+'\n交易单号 B1DEMO0001'
+  payment(db,{text})
+  db.inbox=[]
+  A.equal(payment(db,{...notification,seconds:5}).p.status,'pending')
+  const {p,event}=payment(db,{text,seconds:20})
+  A.deepEqual([p,event.match,event.skip],[null,'id','duplicate'])
+  A.deepEqual([db.records.length,db.inbox.length],[1,1])
+})
+test('A2 different provider IDs or an elapsed window allow separate same-shop payments',()=>{
+  for(const [first,next] of [
+    [{text:pay+'\n交易单号 B1DEMO0001'},{text:pay+'\n交易单号 B1DEMO0002',seconds:20}],
+    [{},{seconds:151}]
+  ]){
+    const db=fresh()
+    payment(db,first)
+    A.equal(payment(db,next).p.status,'booked')
+    A.equal(db.records.length,2)
+  }
+})
+test('A2 processJSON returns persistent pending state, trace is optional and replay reuses pending',()=>{
+  const db=fresh()
+  payment(db)
+  const event={text:pay,now:now+20000,app:'ali',channel:'notification',ref:'notice-demo',diagnostics:true}
+  function run(state,trace){
+    return JSON.parse(C.processJSON(JSON.stringify(state),JSON.stringify({...event,trace})))
+  }
+  for(const trace of [false,true]){
+    const {state,candidate,match}=run(db,trace)
+    A.equal(match,trace?'similar':undefined)
+    A.equal(candidate.status,'pending')
+    A.equal(candidate.reason,'疑似重复，请核对后再入账')
+    A.deepEqual(state.records,db.records)
+    A.deepEqual(state.inbox,[...db.inbox,candidate])
+    A.deepEqual(run(state,trace),trace?{skip:'pending',match:'event'}:{skip:'pending'})
+  }
+})
+test('A2 a legacy detail remains a draft, a proven repeat still returns known',()=>{
+  const db=fresh()
+  const first=payment(db,{ref:'receipt-demo'}).p
+  db.inbox=[]
+  delete db.records[0].channel
+  const state=JSON.stringify(db)
+  const event={app:first.app,channel:'screen',text:'账单详情\n青禾茶店\n-21.50\n支付成功\n支付时间 2026-12-30 12:03:12',
+    now:now+20000,interactive:true,hint:'detail',feedback:true,trace:true}
+  const packet=JSON.parse(C.processJSON(state,JSON.stringify(event)))
+  A.equal(packet.match,'similar')
+  A.equal(packet.state,undefined)
+  A.equal(packet.review.picked,true)
+  A.equal(packet.review.status,'pending')
+  A.match(packet.review.reason,/疑似重复/)
+  A.deepEqual(JSON.parse(C.processJSON(state,JSON.stringify({...event,ref:first.eventRef}))),{known:true,match:'event'})
+})
+test('A2 merchant containment requires four normalized characters and empty keys stay unknown',()=>{
+  for(const [merchant,expected] of [
+    ['青禾茶店有限公司','duplicate'],['青禾茶店北门分店','duplicate'],
+    ['青禾茶有限公司','booked'],['***','pending']
+  ]){
+    const db=fresh()
+    payment(db)
+    db.inbox=[]
+    db.records[0].merchant=merchant
+    const {p,event}=payment(db,{seconds:20})
+    A.equal(p?.status||event.skip,expected)
+  }
+})
+const branch=pay.replace('青禾茶店','青禾茶店湖畔店')
+test('A2 merchant containment across channels or apps requires confirmation without a second booking',()=>{
+  for(const [first,next] of [
+    [notification,{text:branch}],[{text:branch},notification],[{},{...wx,text:branch}]
+  ]){
+    const db=fresh()
+    A.equal(payment(db,first).p.status,'booked')
+    const {p,event}=payment(db,{...next,seconds:20})
+    A.deepEqual([p?.status,event.match,event.skip],['pending','similar',undefined])
+    A.match(p.reason,/疑似重复/)
+    A.deepEqual(db.inbox.map(i=>i.status),['booked','pending'])
+    A.equal(db.records.length,1)
+  }
+})
+test('A2 merchant containment blocks a short same-app same-channel repeat in either order',()=>{
+  for(const [first,next] of [[pay,branch],[branch,pay]]){
+    const db=fresh()
+    A.equal(payment(db,{text:first}).p.status,'booked')
+    const {p,event}=payment(db,{text:next,seconds:20})
+    A.deepEqual([p,event.skip,event.match],[null,'duplicate','similar'])
+    A.deepEqual([db.records.length,db.inbox.length],[1,1])
+  }
 })
