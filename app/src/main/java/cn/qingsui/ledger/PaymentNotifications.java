@@ -126,8 +126,9 @@ public final class PaymentNotifications extends NotificationListenerService {
             // silent while the same body keeps refreshing, even past the ledger window.
             Seen prior=seen.put(key,new Seen(stamp,now));
             if(prior!=null&&prior.signature==stamp&&now-prior.at<180000L){trace.mark(Step.NOTIFY_REPEAT);return;}
-            // Non-reversible event reference only. The notification's contents never enter the log.
-            String ref="n"+Integer.toUnsignedString(Objects.hash(key,stamp,posted),36);
+            // A notification slot and Notification.when can be reused. Only a
+            // timestamped message can supply an event reference to the ledger.
+            String ref=RuleEngine.messageRef(key,sent,text);
             ReceiptGate.observe(trace,-1,text);
             app.accept(pkg,text,"notification",now,"",ref,0,trace);
         }catch(RuntimeException ignored){trace.mark(Step.ERROR);if(wx)app.statusFor("wx",false,"系统没有提供可用的支付通知正文");}

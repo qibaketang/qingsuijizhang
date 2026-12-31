@@ -155,10 +155,38 @@ public class RuleEngineTest {
         String msg="微信\n[2条] 微信支付: 你向雨林面馆付款 12.65元";
         assertEquals(1265,capture(msg,"wx","notification").getJSONObject("candidate").getInt("cents"));
         now+=7000;
-        assertNull(capture("支付成功\n￥12.65\n雨林面馆","wx","screen"));
-        assertNull(capture("账单详情\n雨林面馆\n-12.65\n当前状态 支付成功","wx","screen"));
+        // A1 assets omit channel on a booked record. PR #2 preserves it and
+        // routes weak cross-channel matches to the inbox instead of dropping them.
+        boolean legacy=!new JSONObject(state).getJSONArray("records").getJSONObject(0).has("channel");
+        JSONObject second=capture("支付成功\n￥12.65\n雨林面馆","wx","screen");
+        String saved=state;
+        JSONObject detail=capture("账单详情\n雨林面馆\n-12.65\n当前状态 支付成功","wx","screen");
+        assertEquals(saved,state);
         assertEquals(1,new JSONObject(state).getJSONArray("records").length());
-        assertEquals(1,new JSONObject(state).getJSONArray("inbox").length());
+        if(legacy){
+            assertNull(second);assertNull(detail);
+            assertEquals(1,new JSONObject(state).getJSONArray("inbox").length());
+            return;
+        }
+        assertFalse(second.has("skip"));
+        JSONObject item=second.getJSONObject("candidate");
+        assertEquals("pending",item.getString("status"));
+        assertTrue(item.getString("reason").startsWith("疑似重复"));
+        org.json.JSONArray inbox=new JSONObject(saved).getJSONArray("inbox");
+        assertEquals(2,inbox.length());
+        assertEquals(item.getString("id"),inbox.getJSONObject(1).getString("id"));
+        assertEquals("pending",inbox.getJSONObject(1).getString("status"));
+        assertTrue(detail.has("review"));
+    }
+    @Test public void onlyTimestampedMessagesHaveStableReferences(){
+        assertEquals("",RuleEngine.messageRef("slot",0,"sample"));
+        assertEquals("",RuleEngine.messageRef("",100,"sample"));
+        String ref=RuleEngine.messageRef("slot",100,"sample");
+        assertFalse(ref.isEmpty());
+        assertEquals(ref,RuleEngine.messageRef("slot",100,"sample"));
+        assertNotEquals(ref,RuleEngine.messageRef("slot",101,"sample"));
+        assertNotEquals(ref,RuleEngine.messageRef("other",100,"sample"));
+        assertNotEquals(ref,RuleEngine.messageRef("slot",100,"changed"));
     }
     @Test public void rejectsSensitiveContentAndUnknownPackages() throws Exception{
         assertNull(capture("同学群\n支付成功 55.55元","com.tencent.mm","notification"));

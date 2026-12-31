@@ -160,8 +160,9 @@ public final class Qingsui extends Application {
             String source=store.sourceId(pkg);
             try{
                 JSONObject e=new JSONObject().put("app",source).put("channel",channel).put("text",text)
-                    .put("now",now).put("hint",hint).put("ref",ref).put("feedback",screen).put("diagnostics",true)
+                    .put("now",now).put("hint",hint).put("feedback",screen).put("diagnostics",true)
                     .put("interactive",screen&&store.details());
+                if("notification".equals(channel)&&ref!=null&&!ref.isEmpty())e.put("ref",ref);
                 if(trace.live())e.put("trace",true);
                 JSONObject packet=store.process(e);
                 if(packet!=null&&packet.has("match")){
@@ -204,7 +205,8 @@ public final class Qingsui extends Application {
                 trace.mark(p==null?Step.PARSE_FAILED:"booked".equals(p.optString("status"))?Step.BOOKED:Step.PENDING);
                 if(screen&&p!=null&&"booked".equals(p.optString("status")))
                     main.post(()->ReceiptAccessibility.booked(pkg,visit,p));
-                if(p!=null)statusFor(source,screen,"booked".equals(p.optString("status"))?"已入账":"已放入待确认");
+                if(p!=null)statusFor(source,screen,"booked".equals(p.optString("status"))?"已入账":
+                    possibleDuplicate(p)?"疑似重复，已保留在待确认中":"已放入待确认");
             }catch(Exception ex){trace.mark(Step.ERROR);report("付款识别未完成，请检查可用空间或手动补记",ex);statusFor(source,screen,issue);}
         });
     }
@@ -216,6 +218,9 @@ public final class Qingsui extends Application {
         JSONObject e=new JSONObject().put("app",pkg).put("channel",channel).put("text",text).put("now",now);
         return afterIngest(store.process(e));
     }
+    private static boolean possibleDuplicate(JSONObject p){
+        return "pending".equals(p.optString("status"))&&p.optString("reason").startsWith("疑似重复");
+    }
     private JSONObject afterIngest(JSONObject result){
         if(result==null)return null;
         issue="";
@@ -223,7 +228,7 @@ public final class Qingsui extends Application {
         JSONObject candidate=result.optJSONObject("candidate");
         if(candidate!=null&&store.alerts()){
             boolean ok="booked".equals(candidate.optString("status"));
-            notifyUser(RECEIPT_ID,ok?"已自动记一笔":"发现一笔待确认的交易",
+            notifyUser(RECEIPT_ID,ok?"已自动记一笔":possibleDuplicate(candidate)?"疑似重复，请核对":"发现一笔待确认的交易",
                     ok?"点击查看识别的账单":"请核对交易信息，确认后再入账","inbox");
         }
         if(result.optInt("count",0)>0&&store.alerts())notifyUser(RECEIPT_ID,"周期记账已完成","打开青穗核对本期明细","home");

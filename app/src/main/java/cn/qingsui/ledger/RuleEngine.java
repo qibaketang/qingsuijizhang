@@ -7,6 +7,16 @@ import org.mozilla.javascript.Scriptable;
 
 /** The app never evaluates transaction text as code. Only the packaged script runs. */
 final class RuleEngine {
+    static String messageRef(String key,long sent,String text){
+        if(sent<=0||key==null||key.isEmpty()||text==null||text.isEmpty())return "";
+        try{
+            java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+            String material=key.length()+":"+key+":"+sent+":"+text;
+            byte[] hash=digest.digest(material.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return "msg:"+java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
+        }catch(java.security.NoSuchAlgorithmException unavailable){return "";}
+    }
+
     private final Scriptable scope;
     private final Function run;
 
