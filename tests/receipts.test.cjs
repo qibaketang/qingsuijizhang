@@ -37,7 +37,7 @@ test('per-app folder rules prefer the most specific label and unknown source nee
  A.equal(receipt('支付成功 8.50元','folder','',s).status,'pending')
  A.equal(s.records.length,1)
 })
-test('an actual date takes precedence over an unrelated date, stale receipts need review and repeats stay silent',()=>{
+test('an actual date takes precedence, stale receipts and ambiguous cross-app payments need review',()=>{
  const r=receipt('支付成功 9.95元\n优惠券有效期至 2027-01-01\n支付时间 2026-12-25 14:02')
  A.equal(r.date,'2026-12-25')
  A.equal(r.time,'14:02')
@@ -46,8 +46,9 @@ test('an actual date takes precedence over an unrelated date, stale receipts nee
  const a=receipt('购物成功\n实际支付 9.95元\n支付成功\n订单号 WXYZ12345','notification','pdd',s)
  const b=receipt('微信支付\n你向拼多多付款 9.95元','notification','wx',s,now+5000)
  A.equal(a.status,'booked')
- A.equal(b,null)
- A.equal(s.inbox.length,1)
+ A.equal(b.status,'pending')
+ A.match(b.reason,/疑似重复/)
+ A.deepEqual(s.inbox,[a,b])
  A.equal(s.records.length,1)
 })
 test('identical order token prevents a duplicate after the timing window',()=>{

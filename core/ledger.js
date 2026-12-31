@@ -735,51 +735,67 @@ var LedgerCore = (function () {
   }
   function toRecord(p) {
     return {id:id("r"),book:p.book,type:p.type,cents:p.cents,discount:p.discount||0,category:p.category,account:p.account||"",to:p.to||"",
-      date:p.date,time:p.time,merchant:p.merchant||"",note:p.note||"",tags:p.tags||[],photos:p.photos||[],excluded:!!p.excluded,noBudget:!!p.noBudget,source:p.source||"手动",order:p.order||"",app:p.app||"",
+      date:p.date,time:p.time,merchant:p.merchant||"",note:p.note||"",tags:p.tags||[],photos:p.photos||[],excluded:!!p.excluded,noBudget:!!p.noBudget,source:p.source||"手动",order:p.order||"",app:p.app||"",channel:p.channel||"",
       capturedAt:p.at||p.capturedAt||0,eventRef:p.eventRef||"",clocked:!!p.clocked,orderType:p.orderType||"",shopOrder:p.shopOrder||""};
   }
-  function sameMerchant(a,b) {
-    function clean(s){return (s||"").toLowerCase().replace(/[\s,，.。*()（）-]|有限责任公司|有限公司|股份公司|扫码付款|付款给|转账给/g,"");}
-    var x=clean(a),y=clean(b);
-    return !!(x&&y&&(x===y||Math.min(x.length,y.length)>=4&&(has(x,y)||has(y,x))));
+  function merchantKey(s) {
+    return (s||"").toLowerCase().replace(/[\s,，.。*()（）-]|有限责任公司|有限公司|股份公司|扫码付款|付款给|转账给/g,"");
   }
-  // A transaction ID is proof. A recent amount match is only a safeguard for
-  // different renderings of the same event. Distinct orders always win.
-  function sameReceipt(p,q,now,ms) {
-    if(q.book!==p.book||q.type!==p.type)return false;
-    var sameApp=p.app&&q.app===p.app;
+  // An empty result leaves this pair independent. Only "possible" needs
+  // confirmation; the other matches retain the existing diagnostic codes.
+  function receiptEvidence(p,q,now,ms) {
+    if(q.book!==p.book||q.type!==p.type)return "";
+    if(p.order&&(p.order===q.order||p.order===q.shopOrder)||
+       p.shopOrder&&(p.shopOrder===q.order||p.shopOrder===q.shopOrder))return "id";
+    if(p.eventRef&&p.eventRef===q.eventRef)return "event";
+    var sameApp=p.app&&p.app===q.app;
     if(sameApp&&p.order&&q.order){
-      if(p.order===q.order||p.shopOrder&&p.shopOrder===q.order||q.shopOrder&&q.shopOrder===p.order)return true;
-      if(!p.orderType||!q.orderType||p.orderType===q.orderType)return false;
-      if(p.shopOrder&&q.shopOrder&&p.shopOrder!==q.shopOrder)return false;
+      if(!p.orderType||!q.orderType||p.orderType===q.orderType)return "";
+      if(p.shopOrder&&q.shopOrder&&p.shopOrder!==q.shopOrder)return "";
     }
-    if(p.cents!==q.cents||p.date!==q.date)return false;
-    if(p.eventRef&&p.eventRef===q.eventRef)return true;
-    var merchant=sameMerchant(p.merchant,q.merchant), exact=p.time===q.time;
-    if(exact&&merchant&&((p.clocked||p.dated)||(q.clocked||q.dated)||q.capturedAt||!q.at))return true;
-    if((p.clocked||p.dated)&&(q.clocked||q.dated)&&!exact)return false;
-    if(p.clocked&&!exact&&p.detail&&!q.clocked){
+    if(!p.cents||p.cents!==q.cents||p.date&&q.date&&p.date!==q.date)return "";
+    var merchant=merchantKey(p.merchant),other=merchantKey(q.merchant);
+    var sameMerchant=merchant&&other&&(merchant===other||
+      Math.min(merchant.length,other.length)>=4&&(has(merchant,other)||has(other,merchant)));
+    if(merchant&&other&&!sameMerchant)return "";
+
+    var exact=p.time&&p.time===q.time;
+    if(p.clocked&&q.clocked&&p.time&&q.time&&!exact)return "";
+    if(p.clocked&&p.detail&&!q.clocked&&p.time&&q.time&&!exact){
       var pmin=+p.time.substr(0,2)*60+ +p.time.substr(3,2), qmin=+q.time.substr(0,2)*60+ +q.time.substr(3,2);
-      if(Math.abs(pmin-qmin)>1)return false;
+      if(Math.abs(pmin-qmin)>1)return "";
     }
-    if(sameApp&&p.channel!==q.channel&&(!q.merchant||!p.merchant||merchant))ms=Math.max(ms,15000);
-    if(!ms||!(q.at||q.capturedAt)||Math.abs(now-(q.at||q.capturedAt))>ms)return false;
-    if(p.merchant&&q.merchant&&!merchant&&sameApp&&p.channel===q.channel)return false;
-    return true;
+    var at=q.at||q.capturedAt;
+    if(sameApp&&p.channel!==q.channel)ms=Math.max(ms,15000);
+    if(ms&&at&&Math.abs(now-at)<=ms){
+      var sameSource=sameApp&&p.channel&&p.channel===q.channel;
+      return sameSource&&sameMerchant&&p.date&&q.date?"similar":"possible";
+    }
+    // A shared minute alone (including a legacy bill without a capture
+    // timestamp) can prompt review, but cannot prove a repeat on its own.
+    return exact&&p.date&&p.date===q.date&&(p.clocked||q.clocked||!at)?"possible":"";
   }
-  function similar(db,p,now,skip) {
-    var ms=Math.max(0,db.auto.dedup*1000), i, q, fallback=null;
+  // A recent weak match must not hide a stronger one in either collection.
+  var evidenceRank={possible:1,similar:2,event:3,id:4};
+  function findReceipt(db,p,now,skip) {
+    var ms=Math.max(0,db.auto.dedup*1000), best=null,i,q;
+    function consider(row){
+      var code=receiptEvidence(p,row,now,ms);
+      if(!code)return;
+      var priority=!row.status||row.status==="booked"?2:row.status==="pending"?1:0;
+      if(!best||evidenceRank[code]>evidenceRank[best.code]||code===best.code&&priority>best.priority)
+        best={row:row,code:code,priority:priority};
+    }
     for(i=db.inbox.length-1;i>=0;i--){
       q=db.inbox[i];
-      if(skip===q.id||q.status==="duplicate"||!sameReceipt(p,q,now,ms))continue;
-      if(q.status==="booked")return q;
-      if(!fallback||q.status==="pending")fallback=q;
+      if(skip!==q.id&&q.status!=="duplicate")consider(q);
     }
-    for(i=db.records.length-1;i>=0;i--){
-      q=db.records[i];
-      if(sameReceipt(p,q,now,ms))return q;
-    }
-    return fallback;
+    for(i=db.records.length-1;i>=0;i--)consider(db.records[i]);
+    return best;
+  }
+  function similar(db,p,now,skip) {
+    var match=findReceipt(db,p,now,skip);
+    return match&&match.row;
   }
   // A detail navigated to from a list may still contain a link back to it.
   // Conversely a one-row feed may contain a merchant and a signed price.
@@ -839,8 +855,8 @@ var LedgerCore = (function () {
         if(split)suggestion.book=getBook(db);
         if(split&&db.auto.ignored.some(function(x){return x&&has(input,x);}))return null;
         if(split&&suggestion.order){
-          var existing=similar(db,suggestion,now);
-          if(existing&&(!existing.status||existing.status==="booked")){
+          var existing=findReceipt(db,suggestion,now);
+          if(existing&&existing.code!=="possible"&&(!existing.row.status||existing.row.status==="booked")){
             if(event.feedback)event.known=true;
             return null;
           }
@@ -891,23 +907,24 @@ var LedgerCore = (function () {
       if(p.choices.some(function(c){return c.cents<db.auto.minCents;}))return skip("minimum");
       p.cents=0;p.discount=0;p.reason="有多个金额，请点选本笔实际金额";
     }else if(p.choices)delete p.choices;
-    var dup=similar(db,p,now);
-    // Only describe an already selected match. No identities leave the engine.
-    if(dup&&event&&event.trace===true){
-      event.match=p.app&&p.app===dup.app&&p.order&&dup.order&&
-        (p.order===dup.order||p.order===dup.shopOrder||p.shopOrder&&p.shopOrder===dup.order)?"id":
-        p.eventRef&&p.eventRef===dup.eventRef?"event":"similar";
-    }
+    var match=findReceipt(db,p,now);
+    var possible=match&&match.code==="possible";
+    var dup=match&&!possible&&match.row;
+    if(match&&event&&event.trace===true)event.match=possible?"similar":match.code;
     p.id=id("i"); p.at=now; p.record=""; p.status="pending";
     // A detail is an in-memory, editable proposal. Neither opening nor closing it writes anything.
     var checkPayment=active&&event.hint==="result"&&(!db.auto.direct||p.reason||p.type==="move");
+    // Do not turn an otherwise direct payment into a transient review:
+    // ambiguous live payments must remain visible in the inbox.
+    if(possible)p.reason="疑似重复，请核对后再入账"+(p.reason?"。"+p.reason:"");
     if(channel==="screen"&&(p.detail||checkPayment)) {
       if(db.auto.details===false&&!preview)return null;
-      if(dup){
+      if(possible)p.picked=true;
+      else if(dup){
         if(dup.status==="pending")p.pendingId=dup.id;
         else if(dup.status==="ignored"||dup.status==="removed")p.reason="这笔已忽略或删除，请确认是否重新添加";
         else if(active&&hint==="detail"&&p.detail&&p.cents>0&&p.merchant&&p.dated&&p.clocked&&
-           !(p.app===dup.app&&p.order&&(p.order===dup.order||p.order===dup.shopOrder||p.shopOrder&&p.shopOrder===dup.order))){
+           match.code==="similar"){
           // A minute and amount match cannot prove these are the same order.
           // Reuse the existing manual double-confirmation path. No new row
           // is written unless the user explicitly chooses a separate bill.

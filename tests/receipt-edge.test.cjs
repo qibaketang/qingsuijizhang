@@ -38,8 +38,10 @@ test('cross-channel safety guard does not depend on a configurable time preferen
  const s=fresh();s.auto.dedup=0
  const first=pay(s,'微信支付\n你向小满书店付款20.00元','notification')
  assert.equal(first.status,'booked')
- assert.equal(pay(s,'支付成功\n20.00元','screen',4000),null)
- assert.equal(s.records.length,1);assert.equal(s.inbox.length,1)
+ const next=pay(s,'支付成功\n20.00元','screen',4000)
+ assert.equal(next.status,'pending')
+ assert.match(next.reason,/疑似重复/)
+ assert.equal(s.records.length,1);assert.deepEqual(s.inbox,[first,next])
 })
 test('a known-detail acknowledgement is transient and optional',()=>{
  const s=fresh()
