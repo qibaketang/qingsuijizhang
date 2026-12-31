@@ -368,6 +368,52 @@ final class ReceiptGate {
     // Opaque in-memory comparison to detect a switch between two transactions
     // in the same window while the worker is preparing the review.
     private static final Pattern PRIMARY=Pattern.compile("(?:[¥￥+＋﹣－−–—-]\\s*[¥￥]?\\s*)?\\d[\\d,，]*[.．]\\d{1,2}(?!\\d)");
+    // Per-visit evidence for delayed callbacks only. Keep the exact key below
+    // for suppressing repeat prompts; compatibility is directional, not equality.
+    static final class Snapshot {
+        private final int order, time, clock, seconds, price, heading;
+        Snapshot(String text){
+            Matcher id=VALID_ID.matcher(text),when=VALID_TIME.matcher(text),money=PRIMARY.matcher(text);
+            order=id.find()?id.group().hashCode():0;
+            boolean dated=when.find();
+            time=dated?when.group().hashCode():0;
+            int colon=dated?clockColon(text,when.end()):-1;
+            clock=colon<0?0:text.substring(colon>=2&&Character.isDigit(text.charAt(colon-2))?colon-2:colon-1,colon+3).hashCode();
+            seconds=colon>=0&&colon+5<text.length()&&":：".indexOf(text.charAt(colon+3))>=0&&
+                Character.isDigit(text.charAt(colon+4))&&Character.isDigit(text.charAt(colon+5))?
+                text.substring(colon+4,colon+6).hashCode():0;
+            if(money.find()){
+                price=money.group().hashCode();
+                String prefix=text.substring(0,money.start()).trim();
+                int split=prefix.lastIndexOf('\n');
+                // Only compare a name in the title / name / amount layout.
+                // A changing banner or a navigation control is not a merchant.
+                String title=split<0?"":prefix.substring(0,split).trim();
+                title=title.substring(title.lastIndexOf('\n')+1).trim();
+                heading=BILL_TITLE.matcher(title).matches()?prefix.substring(split+1).trim().hashCode():0;
+            }else price=heading=0;
+        }
+        // VALID_TIME may stop at the date. Compare an adjacent HH:mm as
+        // well, so two purchases on the same day need not share a key.
+        private static int clockColon(String text,int start){
+            while(start<text.length()&&Character.isWhitespace(text.charAt(start)))start++;
+            int end=start;
+            while(end<text.length()&&end-start<2&&Character.isDigit(text.charAt(end)))end++;
+            if(end==start||end+2>=text.length()||":：".indexOf(text.charAt(end))<0||
+                !Character.isDigit(text.charAt(end+1))||!Character.isDigit(text.charAt(end+2)))return -1;
+            return end;
+        }
+        boolean continues(String text){
+            Snapshot next=new Snapshot(text);
+            if(order!=0&&order!=next.order||time!=0&&time!=next.time||
+                    clock!=0&&clock!=next.clock||seconds!=0&&seconds!=next.seconds||
+                    price!=0&&price!=next.price)return false;
+            if(order!=0)return true;
+            if(price!=0)return heading==0||next.heading==0||heading==next.heading;
+            // A newly appearing price alone cannot bind a previously empty page.
+            return time!=0||next.order==0&&next.time==0&&next.price==0;
+        }
+    }
     static int identity(String text){
         Matcher id=VALID_ID.matcher(text),time=VALID_TIME.matcher(text),price=PRIMARY.matcher(text);
         int key=id.find()?id.group().hashCode():0;

@@ -45,6 +45,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
     private long proposalEpoch=-1;
     private long blankWaitEpoch=-1,blankCaptureEpoch=-1;
     private int proposalKey;
+    private ReceiptGate.Snapshot proposalSnapshot;
     // A handle belongs to one visit. Async callbacks retain that handle even
     // if the same WebView has already navigated to another bill.
     private Trace trace=Trace.OFF;
@@ -180,7 +181,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
             boolean linked=Qingsui.of(this).store.wallet(pkg)&&
                 (ReceiptGate.linkedReceipt(text)||ReceiptGate.discountReview(text));
             if(!linked&&ReceiptGate.blocked(text))return false;
-            if(visit==proposalEpoch&&proposalKey!=0&&proposalKey!=ReceiptGate.identity(text)){
+            if(!sameProposal(visit,text)){
                 attempt.mark(Step.IDENTITY);return false;
             }
             if(visit==blankCaptureEpoch)return Qingsui.of(this).store.blankWechatAssist(pkg)
@@ -190,8 +191,18 @@ public final class ReceiptAccessibility extends AccessibilityService {
         }catch(RuntimeException ignored){return false;}
         finally{if(root!=null)root.recycle();}
     }
+    private void rememberProposal(long epoch,String raw){
+        proposalEpoch=epoch;
+        proposalKey=ReceiptGate.identity(raw);
+        proposalSnapshot=new ReceiptGate.Snapshot(raw);
+    }
+    private boolean sameProposal(long visit,String text){
+        // OCR-only visits may have no accessible text snapshot. Their own
+        // foreground, visit and image-consent checks still apply.
+        return visit!=proposalEpoch||proposalSnapshot==null||proposalSnapshot.continues(text);
+    }
     private void submit(String pkg,String raw,long epoch,String hint){
-        proposalEpoch=epoch;proposalKey=ReceiptGate.identity(raw);
+        rememberProposal(epoch,raw);
         Qingsui.of(this).accept(pkg,raw,"screen",System.currentTimeMillis(),hint,"",epoch,trace);
     }
     private void show(String pkg,JSONObject review,Trace attempt){
@@ -455,7 +466,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
                 if(fields.blocked||fields.chat||fields.password||fields.editable||fields.checkout){trace.mark(Step.PRIVATE);return;}
                 String text=String.join("\n",fields.values);
                 if(!c.gate.automaticScene(text,app.store.wallet(pkg)&&ReceiptGate.linkedReceipt(text),SystemClock.uptimeMillis()).equals(hint)){trace.mark(Step.RECHECK);return;}
-                if(c.proposalEpoch==visit&&c.proposalKey!=0&&c.proposalKey!=ReceiptGate.identity(text)){trace.mark(Step.IDENTITY);return;}
+                if(!c.sameProposal(visit,text)){trace.mark(Step.IDENTITY);return;}
                 if(Build.VERSION.SDK_INT>=30&&app.store.imageAssist(pkg)&&c.gate.hasCue()){
                     c.singleImage(pkg,visit,hint,root.getWindowId(),c.gate.isManual(),"");
                 }else c.submit(pkg,text,visit,hint);
@@ -527,7 +538,7 @@ public final class ReceiptAccessibility extends AccessibilityService {
         if(blank&&!app.store.blankWechatAssist(pkg)){trace.mark(Step.BLANK_OFF);return;}
         if(!current(pkg,epoch)||!app.store.imageAssist(pkg)){trace.mark(Step.CHANGED);return;}
         if(imageEpoch==epoch)return;imageEpoch=epoch;trace.mark(Step.IMAGE_REQUEST);diag("image_requested");
-        if(!partial.isEmpty()){proposalEpoch=epoch;proposalKey=ReceiptGate.identity(partial);}
+        if(!partial.isEmpty())rememberProposal(epoch,partial);
         TakeScreenshotCallback callback=new TakeScreenshotCallback(){
             @Override public void onSuccess(ScreenshotResult result){
                 HardwareBuffer buffer=result.getHardwareBuffer();

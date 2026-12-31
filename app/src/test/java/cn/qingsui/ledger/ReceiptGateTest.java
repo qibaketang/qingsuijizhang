@@ -299,4 +299,23 @@ public final class ReceiptGateTest {
         assertFalse(ReceiptGate.selectedDetail("查看更多"));
         assertFalse(ReceiptGate.selectedDetail("立即付款"));
     }
+    @Test public void delayedFieldsDoNotCancelTheOriginalDetail(){
+        String a="账单详情\n青禾茶店\n-21.50";
+        String b=a+"\n支付时间 2026-12-30 12:03:12";
+        String c=b+"\n交易单号 B1DEMO0001";
+        String d=c+"\n已优惠 2.50元\n推荐服务\n利息7.2折，立减25.12元\n去分期";
+        ReceiptGate.Snapshot original=new ReceiptGate.Snapshot(a);
+        assertTrue(original.continues(b));
+        assertTrue(original.continues(d));
+        assertTrue(new ReceiptGate.Snapshot(b).continues(c));
+        assertTrue(new ReceiptGate.Snapshot(c).continues(d));
+        assertFalse(original.continues(b.replace("青禾茶店","松溪书屋")));
+        assertFalse(original.continues(b.replace("21.50","21.51")));
+        assertFalse(new ReceiptGate.Snapshot(b).continues(c.replace("12:03","12:04")));
+        assertFalse(new ReceiptGate.Snapshot(c).continues(d.replace("0001","0002")));
+        assertFalse(new ReceiptGate.Snapshot(c).continues(b));
+        assertFalse(new ReceiptGate.Snapshot(b).continues(c.replace("03:12","03:18")));
+        assertTrue(new ReceiptGate.Snapshot(b.replace("03:12","03")).continues(c));
+        assertFalse(original.continues("全部账单"));
+    }
 }
